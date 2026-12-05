@@ -119,20 +119,19 @@
   (io/file (io/file out-dir) (str "hive-chess-" (next-stamp stamp) ".pgn")))
 
 (defn- write-pgn
-  "Write `pgn` to `file`, whose directory is created first. {:ok file} or a
-  refusal."
+  "Write `pgn` to `file`, creating the out directory first. {:ok file} or a
+  refusal naming the directory, so a show! can say where it could not write."
   [out-dir file pgn]
   (let [dir (io/file out-dir)]
     (if-not (or (.isDirectory dir) (.mkdirs dir))
       {:error :chess/view-unwritable :out-dir out-dir
        :problem "the output directory could not be created"}
-      (let [written (try
-                      (spit file pgn)
-                      {:ok file}
-                      (catch IOException io-failure
-                        {:error :chess/view-unwritable :out-dir out-dir
-                         :file (str file) :problem (ex-message io-failure)}))]
-        written))))
+      (try
+        (spit file pgn)
+        {:ok file}
+        (catch IOException io-failure
+          {:error :chess/view-unwritable :out-dir out-dir
+           :file (str file) :problem (ex-message io-failure)})))))
 
 (defn- show-pgn
   "The body of show!: a document of {:pgn text} written out and opened."
