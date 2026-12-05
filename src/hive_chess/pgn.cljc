@@ -297,8 +297,8 @@
 (defn- parse-line
   "The nodes of one line, from token index i. At depth above zero running out
   of tokens is an unclosed variation; at zero the line just ends. Answers
-  {:ok {:nodes nodes :next index}} with the index just past what the line
-  stopped at, or an error value."
+  {:ok {:nodes nodes :next index}}, the index the line stopped at (past the
+  closing parenthesis of a variation), or an error value."
   [tokens i depth]
   (loop [i i nodes [] pending nil]
     (let [token (nth tokens i nil)
