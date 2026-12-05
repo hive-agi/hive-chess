@@ -14,5 +14,5 @@
  :addon/lifecycle    {:policy :lazy :idle-ms 900000}
  :addon/description  "Chess on a UCI engine, with Nibbler as the board: one tool whose commands analyse, describe, check, annotate and show a position while the model explains it."
  :addon/license      "MIT"
- :addon/maturity     :alpha
+ :addon/maturity     :experimental
  :addon/trust-class  :foss}
