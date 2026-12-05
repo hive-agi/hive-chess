@@ -1,0 +1,118 @@
+id name Lc0 v0.33.0-rc0
+id author The LCZero Authors.
+option name LogFile type string default 
+option name ConfigFile type string default lc0.config
+option name Ponder type check default false
+option name SyzygyPath type string default 
+option name Threads type spin default 0 min 0 max 128
+option name MinibatchSize type spin default 0 min 0 max 1024
+option name CPuct type string default 1.745000
+option name CPuctBase type string default 38739.000000
+option name CPuctFactor type string default 3.894000
+option name TwoFoldDraws type check default true
+option name VerboseMoveStats type check default false
+option name FpuStrategy type combo default reduction var reduction var absolute
+option name FpuValue type string default 0.330000
+option name CacheHistoryLength type spin default 0 min 0 max 7
+option name MaxCollisionEvents type spin default 917 min 1 max 65536
+option name MaxCollisionVisits type spin default 80000 min 1 max 100000000
+option name MaxCollisionVisitsScalingStart type spin default 28 min 1 max 100000
+option name MaxCollisionVisitsScalingEnd type spin default 145000 min 0 max 100000000
+option name MaxCollisionVisitsScalingPower type string default 1.250000
+option name OutOfOrderEval type check default true
+option name MaxOutOfOrderEvalsFactor type string default 2.400000
+option name StickyEndgames type check default true
+option name SyzygyFastPlay type check default false
+option name MultiPV type spin default 1 min 1 max 500
+option name PerPVCounters type check default false
+option name ScoreType type combo default WDL_mu var centipawn var centipawn_with_drawscore var centipawn_2019 var centipawn_2018 var win_percentage var Q var W-L var WDL_mu
+option name MovesLeftMaxEffect type string default 0.034500
+option name MovesLeftThreshold type string default 0.800000
+option name MovesLeftSlope type string default 0.002700
+option name MovesLeftConstantFactor type string default 0.000000
+option name MovesLeftScaledFactor type string default 1.652100
+option name MovesLeftQuadraticFactor type string default -0.652100
+option name MaxConcurrentSearchers type spin default 1 min 0 max 128
+option name DrawScore type string default 0.000000
+option name ContemptMode type combo default play var play var white_side_analysis var black_side_analysis var disable
+option name Contempt type string default 
+option name WDLCalibrationElo type string default 0.000000
+option name WDLEvalObjectivity type string default 1.000000
+option name WDLDrawRateReference type string default 0.500000
+option name NodesPerSecondLimit type string default 0.000000
+option name TaskWorkers type spin default -1 min -1 max 128
+option name MinimumProcessingWork type spin default 20 min 2 max 100000
+option name MinimumPickingWork type spin default 1 min 1 max 100000
+option name MinimumRemainingPickingWork type spin default 20 min 0 max 100000
+option name MinimumPerTaskProcessing type spin default 8 min 1 max 100000
+option name IdlingMinimumWork type spin default 0 min 0 max 10000
+option name ThreadIdlingThreshold type spin default 1 min 0 max 128
+option name UCI_Opponent type string default 
+option name UCI_RatingAdv type string default 0.000000
+option name SearchSpinBackoff type check default false
+option name GarbageCollectionDelay type string default 10.000000
+option name MaxPrefetch type spin default 32 min 0 max 1024
+option name SolidTreeThreshold type spin default 100 min 1 max 2000000000
+option name SmartPruningFactor type string default 1.330000
+option name SmartPruningMinimumBatches type spin default 0 min 0 max 10000
+option name RamLimitMb type spin default 0 min 0 max 100000000
+option name MoveOverheadMs type spin default 200 min 0 max 100000000
+option name TimeManager type string default legacy
+option name UCI_Chess960 type check default false
+option name UCI_ShowWDL type check default false
+option name UCI_ShowEPS type check default false
+option name UCI_ShowMovesLeft type check default false
+option name PolicyTemperature type string default 1.359000
+option name HistoryFill type combo default fen_only var no var fen_only var always
+option name WeightsFile type string default <autodiscover>
+option name Backend type combo default cuda-auto var cuda-auto var cuda var cuda-fp16 var eigen var trivial var random var check var roundrobin var recordreplay var multiplexing var demux
+option name BackendOptions type string default 
+option name NNCacheSize type spin default 2000000 min 0 max 999999999
+uciok
+readyok
+info depth 1 seldepth 2 time 6 nodes 2 score cp 17 wdl 241 593 166 nps 2000 tbhits 0 multipv 1 pv g1f3 b8c6
+info depth 1 seldepth 2 time 6 nodes 2 score cp 10 wdl 224 595 181 nps 2000 tbhits 0 multipv 2 pv f1c4
+info depth 1 seldepth 2 time 6 nodes 2 score cp 10 wdl 224 595 181 nps 2000 tbhits 0 multipv 3 pv b1c3
+info depth 2 seldepth 3 time 7 nodes 3 score cp 11 wdl 225 599 176 nps 1000 tbhits 0 multipv 1 pv g1f3 b8c6 f1b5
+info depth 2 seldepth 3 time 7 nodes 3 score cp 8 wdl 219 599 182 nps 1000 tbhits 0 multipv 2 pv f1c4
+info depth 2 seldepth 3 time 7 nodes 3 score cp 8 wdl 219 599 182 nps 1000 tbhits 0 multipv 3 pv b1c3
+info depth 2 seldepth 4 time 9 nodes 4 score cp 13 wdl 230 600 170 nps 800 tbhits 0 multipv 1 pv g1f3 b8c6 f1b5 a7a6
+info depth 2 seldepth 4 time 9 nodes 4 score cp 11 wdl 224 600 176 nps 800 tbhits 0 multipv 2 pv f1c4
+info depth 2 seldepth 4 time 9 nodes 4 score cp 11 wdl 224 600 176 nps 800 tbhits 0 multipv 3 pv b1c3
+info depth 3 seldepth 5 time 10 nodes 5 score cp 9 wdl 221 601 178 nps 833 tbhits 0 multipv 1 pv g1f3 b8c6 f1b5 a7a6 b5a4
+info depth 3 seldepth 5 time 10 nodes 5 score cp 8 wdl 219 600 181 nps 833 tbhits 0 multipv 2 pv f1c4
+info depth 3 seldepth 5 time 10 nodes 5 score cp 8 wdl 219 600 181 nps 833 tbhits 0 multipv 3 pv b1c3
+info depth 3 seldepth 6 time 14 nodes 12 score cp 13 wdl 235 589 176 nps 1200 tbhits 0 multipv 1 pv g1f3 b8c6 f1b5 a7a6 b5a4 g8f6
+info depth 3 seldepth 6 time 14 nodes 12 score cp 4 wdl 226 567 207 nps 1200 tbhits 0 multipv 2 pv f1c4 g8f6 d2d3
+info depth 3 seldepth 6 time 14 nodes 12 score cp 2 wdl 200 611 189 nps 1200 tbhits 0 multipv 3 pv b1c3 g8f6 g1f3
+info depth 3 seldepth 7 time 16 nodes 14 score cp 13 wdl 235 588 177 nps 1166 tbhits 0 multipv 1 pv g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1
+info depth 3 seldepth 7 time 16 nodes 14 score cp 4 wdl 226 567 207 nps 1166 tbhits 0 multipv 2 pv f1c4 g8f6 d2d3
+info depth 3 seldepth 7 time 16 nodes 14 score cp 2 wdl 200 611 189 nps 1166 tbhits 0 multipv 3 pv b1c3 g8f6 g1f3
+info depth 4 seldepth 7 time 17 nodes 15 score cp 12 wdl 233 587 180 nps 1153 tbhits 0 multipv 1 pv g1f3 b8c6 f1c4 f8c5 d2d3 d7d6 c2c3
+info depth 4 seldepth 7 time 17 nodes 15 score cp 4 wdl 226 567 207 nps 1153 tbhits 0 multipv 2 pv f1c4 g8f6 d2d3
+info depth 4 seldepth 7 time 17 nodes 15 score cp 2 wdl 200 611 189 nps 1153 tbhits 0 multipv 3 pv b1c3 g8f6 g1f3
+info depth 4 seldepth 8 time 18 nodes 22 score cp 13 wdl 228 602 170 nps 1571 tbhits 0 multipv 1 pv g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f6e4
+info depth 4 seldepth 8 time 18 nodes 22 score cp 7 wdl 230 571 199 nps 1571 tbhits 0 multipv 2 pv f1c4 g8f6 b1c3 f8c5
+info depth 4 seldepth 8 time 18 nodes 22 score cp 5 wdl 202 619 179 nps 1571 tbhits 0 multipv 3 pv b1c3 g8f6 g1f3 b8c6
+info depth 4 seldepth 9 time 20 nodes 34 score cp 13 wdl 230 599 171 nps 2125 tbhits 0 multipv 1 pv g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f6e4 d2d4
+info depth 4 seldepth 9 time 20 nodes 34 score cp 8 wdl 236 566 198 nps 2125 tbhits 0 multipv 2 pv f1c4 g8f6 b1c3 f8c5
+info depth 4 seldepth 9 time 20 nodes 34 score cp 6 wdl 213 603 184 nps 2125 tbhits 0 multipv 3 pv b1c3 g8f6 g1f3 b8c6
+info depth 4 seldepth 10 time 27 nodes 61 score cp 13 wdl 228 604 168 nps 2772 tbhits 0 multipv 1 pv g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f6e4 d2d4 b7b5
+info depth 4 seldepth 10 time 27 nodes 61 score cp 5 wdl 212 601 187 nps 2772 tbhits 0 multipv 2 pv b1c3 g8f6 g1f3 b8c6 h2h3
+info depth 4 seldepth 10 time 27 nodes 61 score cp 4 wdl 226 569 205 nps 2772 tbhits 0 multipv 3 pv f1c4 g8f6 b1c3 f8c5 g1e2
+info depth 4 seldepth 11 time 30 nodes 108 score cp 14 wdl 234 598 168 nps 4153 tbhits 0 multipv 1 pv g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 d2d3 f8c5 c2c3 d7d6 e1g1
+info depth 4 seldepth 11 time 30 nodes 108 score cp 7 wdl 232 569 199 nps 4153 tbhits 0 multipv 2 pv f1c4 g8f6 d2d3 c7c6 g1f3 d7d5
+info depth 4 seldepth 11 time 30 nodes 108 score cp 5 wdl 213 597 190 nps 4153 tbhits 0 multipv 3 pv b1c3 g8f6 g1f3 b8c6 h2h3 f8b4 f1d3
+info depth 5 seldepth 12 time 33 nodes 159 score cp 11 wdl 228 595 177 nps 5482 tbhits 0 multipv 1 pv g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 d2d3 f8c5 c2c3 d7d6 e1g1
+info depth 5 seldepth 12 time 33 nodes 159 score cp 8 wdl 234 568 198 nps 5482 tbhits 0 multipv 2 pv f1c4 g8f6 d2d3 c7c6 g1f3 d7d5
+info depth 5 seldepth 12 time 33 nodes 159 score cp 6 wdl 218 593 189 nps 5482 tbhits 0 multipv 3 pv b1c3 g8f6 g1f3 b8c6 h2h3 f8b4 f1d3
+info depth 5 seldepth 13 time 36 nodes 179 score cp 11 wdl 227 594 179 nps 5593 tbhits 0 multipv 1 pv g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f6e4 d2d4 b7b5 a4b3 d7d5 d4e5
+info depth 5 seldepth 13 time 36 nodes 179 score cp 7 wdl 232 568 200 nps 5593 tbhits 0 multipv 2 pv f1c4 g8f6 d2d3 c7c6 g1f3 d7d5
+info depth 5 seldepth 13 time 36 nodes 179 score cp 6 wdl 218 593 189 nps 5593 tbhits 0 multipv 3 pv b1c3 g8f6 g1f3 b8c6 h2h3 f8b4 f1d3
+info depth 5 seldepth 14 time 39 nodes 184 score cp 11 wdl 227 594 179 nps 5257 tbhits 0 multipv 1 pv g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f6e4 d2d4 b7b5 a4b3 d7d5 d4e5 c8e6
+info depth 5 seldepth 14 time 39 nodes 184 score cp 7 wdl 232 568 200 nps 5257 tbhits 0 multipv 2 pv f1c4 g8f6 d2d3 c7c6 g1f3 d7d5
+info depth 5 seldepth 14 time 39 nodes 184 score cp 6 wdl 218 593 189 nps 5257 tbhits 0 multipv 3 pv b1c3 g8f6 g1f3 b8c6 h2h3 f8b4 f1d3
+info depth 5 seldepth 14 time 45 nodes 203 score cp 10 wdl 225 595 180 nps 4951 tbhits 0 multipv 1 pv g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f6e4 d2d4 b7b5 a4b3 d7d5 d4e5 c8e6
+info depth 5 seldepth 14 time 45 nodes 203 score cp 7 wdl 232 568 200 nps 4951 tbhits 0 multipv 2 pv f1c4 g8f6 d2d3 c7c6 g1f3 d7d5
+info depth 5 seldepth 14 time 45 nodes 203 score cp 6 wdl 218 593 189 nps 4951 tbhits 0 multipv 3 pv b1c3 g8f6 g1f3 b8c6 h2h3 f8b4 f1d3
+bestmove g1f3 ponder b8c6
