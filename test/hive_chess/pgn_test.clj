@@ -238,6 +238,13 @@
   (testing "a stray closing parenthesis"
     (is (= :chess/invalid-pgn (:error (pgn/parse "1. e4 ) *"))))
     (is (= :chess/invalid-pgn (:error (pgn/parse "1. e4 e5 ( 1... c5 ) ) *")))))
+  (testing "a tag pair inside the movetext"
+    (is (= :chess/invalid-pgn (:error (pgn/parse "1. e4\n[White \"x\"]\n 1... e5 *")))))
+  (testing "a marker with nothing to attach to"
+    (is (= :chess/invalid-pgn (:error (pgn/parse "$1 1. e4 *"))))
+    (is (= :chess/invalid-pgn (:error (pgn/parse "( 1. d4 ) *")))))
+  (testing "a dollar sign with no number"
+    (is (= :chess/invalid-pgn (:error (pgn/parse "1. e4 $ e5")))))
   (testing "and names the index the trouble starts at"
     (let [refusal (pgn/parse "1. e4 ) *")]
       (is (integer? (:token refusal)))

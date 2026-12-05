@@ -353,12 +353,26 @@
                      (update-in nodes [last? :variations] conj (:nodes (:ok inner)))
                      pending))))))))
 
-(defn- read-headers [tokens]
-  (loop [rest-tokens tokens headers {}]
-    (if (= :tag (:type (first rest-tokens)))
-      (recur (rest rest-tokens)
-             (assoc headers (:name (first rest-tokens)) (:value (first rest-tokens))))
-      {:ok headers :rest rest-tokens})))
+(defn- read-header-block
+  "The tag pairs a text opens with, as {:ok {:headers headers :rest tokens}}.
+  A tag pair that turns up later, inside the movetext, is refused."
+  [tokens]
+  (let [read (loop [rest-tokens tokens headers {}]
+               (if (= :tag (:type (first rest-tokens)))
+                 (recur (rest rest-tokens)
+                        (assoc headers
+                               (:name (first rest-tokens))
+                               (:value (first rest-tokens))))
+                 {:headers headers :rest rest-tokens}))]
+    (if-let [stray (first (filter #(= :tag (:type %)) (:rest read)))]
+      (refuse (:at stray) "a tag pair inside the movetext")
+      {:ok read})))
+
+(defn- result-token
+  "The Result tag when it names a result, else nil."
+  [headers]
+  (let [written (get headers "Result")]
+    (when (some #{written} result-texts) written)))
 
 (defn- read-tail
   "What follows the movetext: the result token, then trailing comments.
@@ -421,26 +435,24 @@
   (let [tokens (tokenize (str text))]
     (if (:error tokens)
       tokens
-      (let [all   (vec (:ok tokens))
-            heads (read-headers all)]
-        (if-let [stray (first (filter #(= :tag (:type %)) (:rest heads)))]
-          (refuse (:at stray) "a tag pair inside the movetext")
-          (let [line (parse-line (:rest heads) 0 0)]
+      (let [block (read-header-block (:ok tokens))]
+        (if (:error block)
+          block
+          (let [{:keys [headers rest]} (:ok block)
+                line (parse-line rest 0 0)]
             (if (:error line)
               line
-              (let [written (get (:ok heads) "Result")
-                    tail    (read-tail (:rest heads) (:next (:ok line))
-                                       (when (some #{written} result-texts) written))]
+              (let [tail (read-tail rest (:next (:ok line)) (result-token headers))]
                 (if (:error tail)
                   tail
-                  (let [start (fen/parse (get (:ok heads) "FEN" fen/startpos))]
+                  (let [start-text (get headers "FEN")
+                        start      (fen/parse (or start-text fen/startpos))]
                     (if (:error start)
-                      (assoc start
-                             :token (:at (first (filter #(= "FEN" (:name %)) all))))
+                      (assoc start :token (:at (first (filter #(= "FEN" (:name %)) (:ok tokens)))))
                       (let [played (check-line (:ok start) (:nodes (:ok line)) [])]
                         (if (:error played)
                           played
-                          {:ok {:headers (:ok heads)
-                                :fen     (get (:ok heads) "FEN")
+                          {:ok {:headers headers
+                                :fen     start-text
                                 :tree    (:nodes (:ok line))
                                 :result  (:ok tail)}})))))))))))))
