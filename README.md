@@ -74,3 +74,26 @@ Other front ends fit the same ports: the Lichess external-engine API
 would put the same engine behind the Lichess analysis board, and a Stockfish
 Wasm build would be a second `IEngine`
 for the ClojureScript host.
+
+## Status (2026-12-05)
+
+Mounted as the `hive.chess` addon with one tool, `chess`:
+
+| Command | Answer |
+|---|---|
+| `analyse` | engine lines (SAN, numbered text, eval from White's side, WDL) for `fen` + `moves`; `multipv`, `nodes`, `movetime_ms`, `depth` |
+| `position` | FEN, diagram, side to move, legal moves in SAN, check and result |
+| `line` | validates SAN or UCI moves; a refusal names the move, the ply and the legal moves |
+| `annotate` | marks, comments and variations as PGN |
+| `show` | writes the PGN and opens it in Nibbler |
+| `engines` | the engines Nibbler knows (`~/.config/Nibbler/engines.json`) |
+
+`hive-chess.pgn/parse` reads PGN back into the same tree `render` takes; a
+property test checks that parse of render is the identity.
+
+Test suite: 159 tests, 717 assertions (scripted UCI engine, one live Lc0
+test, engine and view doubles). No engine is started at mount; the first
+`analyse` starts one and `shutdown!` quits it.
+
+Open: evidence bundle (`clojure -M:domain prove`), the portability run
+under ClojureScript and cljw, a remote for this repository.

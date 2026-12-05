@@ -42,14 +42,18 @@
   "An error value as an MCP error result.
 
    The reason keyword comes first so that the first token of the text is a
-   machine-readable handle, then the problem, then what was legal: a model
-   that was refused an illegal move can retry from the legal list without
-   another call."
+   machine-readable handle, then the problem, then the rest of the refusal as
+   JSON (which move, at which ply, what was played before it), then what was
+   legal: a model that was refused an illegal move can see which one it was
+   and retry from the legal list without another call."
   [refusal]
-  (let [{:keys [error problem legal]} refusal]
+  (let [{:keys [error problem legal]} refusal
+        detail (dissoc refusal :error :problem :legal)]
     {:isError true
      :content [{:type "text"
                 :text (str (qualified error) ": " problem
+                           (when (seq detail)
+                             (str "\n" (json/write-str detail :escape-slash false)))
                            (when (seq legal) (str "\nlegal: " (str/join " " legal))))}]}))
 
 (defn- render
