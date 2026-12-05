@@ -182,31 +182,6 @@
           (failed! state {:error :chess/engine-io
                           :problem (ex-message why-the-write-failed)}))))))
 
-(defn- stop-in-flight!
-  "Send stop for a search that is running or about to be. Runs outside the
-  lock on purpose: the point is to reach a search that holds it. The phase is
-  allowed a moment to become :searching, because an analyse may hold the lock
-  before its go has moved it. True when a stop was sent or nothing was left to
-  stop."
-  [state wait-ms]
-  (let [deadline (+ (System/currentTimeMillis) wait-ms)]
-    (loop []
-      (let [phase (session/phase (:session @state))]
-        (cond
-          (= :searching phase)
-          (if (:ok (fire! state :chess/stop))
-            (do (send! state [:stop]) true)
-            (recur))
-
-          (or (= :stopping phase) (= :down phase))
-          true
-
-          (> (System/currentTimeMillis) deadline)
-          false
-
-          :else
-          (do (Thread/sleep 5) (recur)))))))
-
 (defn- stop-and-settle!
   "Stop a search in flight and wait for the session to come back to rest, so
   that `quit` is legal from the machine afterwards. Runs outside the lock on
