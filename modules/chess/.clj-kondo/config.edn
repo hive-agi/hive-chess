@@ -1,0 +1,4 @@
+{:lint-as #:typed.clojure{defalias clojure.core/def},
+ :config-in-ns
+ {hive-chess.domain.generated.chess
+  {:linters {:missing-docstring {:level :off}}}}}

@@ -1,0 +1,3 @@
+{:source-paths #{"src-generated"},
+ :project-specs
+ [{:project-path "deps.edn", :classpath-cmd ["clojure" "-Spath"]}]}

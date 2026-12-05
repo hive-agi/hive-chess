@@ -1,0 +1,113 @@
+syntax = "proto3";
+
+package hive.domain.v1;
+
+import "google/protobuf/descriptor.proto";
+
+// Semantic overrides carried on the contract itself, for the cases where the
+// field's meaning belongs to the .proto rather than to one consumer of it.
+//
+// Both values are EDN, read by hive-domain into the same override vocabulary
+// that `:overrides` in domain-gen.edn uses. A repository's own config WINS on
+// conflict, so a consumer can still override a contract it does not control.
+//
+// Add this file to your proto_path and import it:
+//
+//   import "hive/domain/v1/options.proto";
+//
+//   message Parcela {
+//     string id = 1 [(hive.domain.v1.domain_schema) = ":uuid"];
+//     int64 valor_cents = 2 [
+//       (hive.domain.v1.domain_schema)     = ":domain/cents",
+//       (hive.domain.v1.domain_properties) = "{:doc \"Valor em centavos\"}"
+//     ];
+//   }
+//
+// As with a config override, this replaces the ELEMENT schema only: Proto keeps
+// its say over cardinality, presence and field numbers.
+extend google.protobuf.FieldOptions {
+  // A Malli form, or a keyword resolved against the config's `:aliases`.
+  // Examples: ":uuid", "[:string {:max 280}]", ":domain/cents".
+  string domain_schema = 50001;
+
+  // A Malli map-entry property map. Example: "{:doc \"centavos\"}".
+  string domain_properties = 50002;
+}
+
+// ---------------------------------------------------------------------------
+// Behaviour: a service is a state machine, each of its methods a transition.
+//
+// Every Expr (guard, update, law assertion) is the EDN text of the portable
+// hive-domain Expr AST, the same data a hand-written DomainSpec holds, e.g.
+//   "[:in [:get [:var :state] :status] #{:pending :overdue}]"
+// EDN keeps keywords, sets and integers exact; a value the Expr schema refuses
+// fails generation, naming the service and method. Nothing is approximated.
+//
+//   service Machine {
+//     option (hive.domain.v1.machine_state)   = "parcela.State";
+//     option (hive.domain.v1.machine_initial) = "{:status :pending :amount 2}";
+//     option (hive.domain.v1.law) = "{:id :parcela/x :kind :invariant :params {:state :parcela/state} :assert true}";
+//     option (hive.domain.v1.machine_invariants) = ":parcela/x";
+//     rpc Cancel(NoInput) returns (State) {
+//       option (hive.domain.v1.guard)   = "[:= [:get [:var :state] :status] :pending]";
+//       option (hive.domain.v1.updates) = "{:status :canceled}";
+//     }
+//   }
+
+extend google.protobuf.ServiceOptions {
+  // Fully qualified name of the state message. Its presence makes the service
+  // a machine, whose id is the service name in the package (Machine in package
+  // parcela is :parcela/machine).
+  string machine_state = 50101;
+
+  // EDN map: the initial state.
+  string machine_initial = 50102;
+
+  // EDN keyword per entry: the law ids the machine keeps as invariants, in order.
+  repeated string machine_invariants = 50103;
+
+  // EDN keyword per entry: the law ids the machine keeps as liveness, in order.
+  repeated string machine_liveness = 50104;
+
+  // EDN map per entry: one law, its id under :id, the rest a DomainSpec law.
+  // A law may name the requirement ids it establishes under :satisfies
+  // (a vector of strings): traced and hashed, never lowered.
+  repeated string law = 50105;
+
+  // EDN vector of states, or the keyword :invariant-states (every value of the
+  // state type at which all invariants hold, in enumeration order).
+  string machine_state_domain = 50106;
+
+  // Removed in 0.3: a proto that still sets it is refused by name
+  // (machine-terminates removed); declare machine_terminal instead.
+  bool machine_terminates = 50107;
+
+  // EDN Expr over :state: the intended end states (:terminal). A reachable
+  // state with no move where it does not hold is a deadlock.
+  string machine_terminal = 50109;
+
+  // EDN map per entry {:id qualified-keyword :schema malli-form}: a named type
+  // no message can carry, such as a bounded scalar alias the state reads.
+  repeated string domain_type = 50108;
+}
+
+extend google.protobuf.MethodOptions {
+  // EDN Expr: when the transition is enabled. Its presence makes the method a
+  // transition of the service's machine; the transition input is the RPC input.
+  string guard = 50201;
+
+  // EDN map {state-field Expr}: the next state of each written field.
+  string updates = 50202;
+
+  // EDN vector of inputs. Omitted: every value of the input type, when finite.
+  string input_domain = 50203;
+
+  // "weak" or "strong". A string, not an enum: an enum here would become a
+  // type of every DomainSpec whose proto imports this file.
+  string fairness = 50204;
+
+  // EDN map per entry, as the service `law` option: a :relation law checked on
+  // this method's transition. Its :checked-on {:transition ...} is derived
+  // from the method; one naming another transition is refused.
+  repeated string method_law = 50205;
+}

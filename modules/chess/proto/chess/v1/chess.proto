@@ -1,0 +1,144 @@
+syntax = "proto3";
+
+// The hive-chess domain contract. Source of truth for the DomainSpec: types,
+// the UCI engine session machine, and its laws. Regenerate with
+// `clojure -M:domain gen`; never edit the emitted CLJC.
+package chess;
+
+import "hive/domain/v1/options.proto";
+
+// ---------------------------------------------------------------------------
+// Values the LLM-facing surface exchanges.
+
+enum ScoreKind {
+  SCORE_KIND_CP = 0;
+  SCORE_KIND_MATE = 1;
+}
+
+// An engine score from the side to move's point of view.
+message Score {
+  ScoreKind kind = 1;
+  // Centipawns, or full moves to mate (negative: the side to move is mated).
+  int64 value = 2;
+}
+
+// Win/draw/loss expectation in permille, as Lc0 and Stockfish report it.
+message Wdl {
+  int64 win = 1 [(hive.domain.v1.domain_schema) = "[:int {:min 0, :max 1000}]"];
+  int64 draw = 2 [(hive.domain.v1.domain_schema) = "[:int {:min 0, :max 1000}]"];
+  int64 loss = 3 [(hive.domain.v1.domain_schema) = "[:int {:min 0, :max 1000}]"];
+}
+
+message Position {
+  string fen = 1 [(hive.domain.v1.domain_properties) = "{:doc \"Forsyth-Edwards Notation, six fields\"}"];
+}
+
+// One principal variation of a search.
+message Line {
+  int64 multipv = 1 [(hive.domain.v1.domain_schema) = "[:int {:min 1, :max 500}]"];
+  int64 depth = 2 [(hive.domain.v1.domain_schema) = "[:int {:min 0}]"];
+  int64 nodes = 3 [(hive.domain.v1.domain_schema) = "[:int {:min 0}]"];
+  Score score = 4;
+  optional Wdl wdl = 5;
+  // Moves in UCI long algebraic notation (e2e4, e7e8q).
+  repeated string pv = 6;
+  // The same moves in Standard Algebraic Notation, filled by the board core.
+  repeated string san = 7;
+}
+
+message Analysis {
+  Position position = 1;
+  string engine = 2;
+  repeated Line lines = 3;
+  string bestmove = 4;
+}
+
+// A note the LLM attaches to one move of a game tree.
+message Annotation {
+  int64 ply = 1 [(hive.domain.v1.domain_schema) = "[:int {:min 0}]"];
+  string comment = 2;
+  // Numeric Annotation Glyphs: 1 "!", 2 "?", 3 "!!", 4 "??", 5 "!?", 6 "?!".
+  repeated int64 nags = 3 [(hive.domain.v1.domain_schema) = "[:int {:min 0, :max 255}]"];
+}
+
+// ---------------------------------------------------------------------------
+// The UCI engine session: what may be sent to an engine process, and when.
+
+enum Phase {
+  PHASE_DOWN = 0;
+  PHASE_HANDSHAKE = 1;
+  PHASE_IDLE = 2;
+  PHASE_SEARCHING = 3;
+  PHASE_STOPPING = 4;
+  PHASE_QUIT = 5;
+}
+
+message NoInput {
+}
+
+message EngineState {
+  Phase phase = 1;
+  // A `position` command was sent since the handshake.
+  bool position_set = 2;
+  // `bestmove` replies the engine still owes.
+  int64 bestmove_owed = 3 [(hive.domain.v1.domain_schema) = "[:int {:min 0, :max 1}]"];
+}
+
+service Engine {
+  option (hive.domain.v1.machine_state) = "chess.EngineState";
+  option (hive.domain.v1.machine_initial) = "{:phase :down, :position-set false, :bestmove-owed 0}";
+  option (hive.domain.v1.machine_state_domain) = ":invariant-states";
+  option (hive.domain.v1.machine_terminal) = "[:= [:get [:var :state] :phase] :quit]";
+
+  option (hive.domain.v1.machine_invariants) = ":chess/searching-owes-bestmove";
+  option (hive.domain.v1.machine_invariants) = ":chess/bestmove-owed-only-while-searching";
+  option (hive.domain.v1.machine_invariants) = ":chess/search-needs-position";
+  option (hive.domain.v1.machine_invariants) = ":chess/no-position-before-ready";
+
+  option (hive.domain.v1.law) = "{:id :chess/searching-owes-bestmove, :kind :invariant, :params {:state :chess/engine-state}, :assert [:implies [:in [:get [:var :state] :phase] #{:searching :stopping}] [:= [:get [:var :state] :bestmove-owed] 1]], :satisfies [\"REQ-UCI-1 a search always ends in exactly one bestmove\"]}";
+  option (hive.domain.v1.law) = "{:id :chess/bestmove-owed-only-while-searching, :kind :invariant, :params {:state :chess/engine-state}, :assert [:implies [:= [:get [:var :state] :bestmove-owed] 1] [:in [:get [:var :state] :phase] #{:searching :stopping}]], :satisfies [\"REQ-UCI-1 a search always ends in exactly one bestmove\"]}";
+  option (hive.domain.v1.law) = "{:id :chess/search-needs-position, :kind :invariant, :params {:state :chess/engine-state}, :assert [:implies [:in [:get [:var :state] :phase] #{:searching :stopping}] [:= [:get [:var :state] :position-set] true]], :satisfies [\"REQ-UCI-2 go is never sent before a position\"]}";
+  option (hive.domain.v1.law) = "{:id :chess/no-position-before-ready, :kind :invariant, :params {:state :chess/engine-state}, :assert [:implies [:in [:get [:var :state] :phase] #{:down :handshake}] [:= [:get [:var :state] :position-set] false]], :satisfies [\"REQ-UCI-3 nothing but the handshake is sent before readyok\"]}";
+
+  // Spawn the process and send `uci`.
+  rpc Launch(NoInput) returns (EngineState) {
+    option (hive.domain.v1.guard) = "[:= [:get [:var :state] :phase] :down]";
+    option (hive.domain.v1.updates) = "{:phase :handshake}";
+  }
+
+  // `uciok` then `readyok` arrived.
+  rpc Ready(NoInput) returns (EngineState) {
+    option (hive.domain.v1.guard) = "[:= [:get [:var :state] :phase] :handshake]";
+    option (hive.domain.v1.updates) = "{:phase :idle}";
+  }
+
+  // Send `position ...`. Refused while a search runs.
+  rpc SetPosition(NoInput) returns (EngineState) {
+    option (hive.domain.v1.guard) = "[:= [:get [:var :state] :phase] :idle]";
+    option (hive.domain.v1.updates) = "{:position-set true}";
+  }
+
+  // Send `go ...`.
+  rpc Go(NoInput) returns (EngineState) {
+    option (hive.domain.v1.guard) = "[:and [:= [:get [:var :state] :phase] :idle] [:= [:get [:var :state] :position-set] true]]";
+    option (hive.domain.v1.updates) = "{:phase :searching, :bestmove-owed 1}";
+  }
+
+  // Send `stop`. The engine still owes its bestmove.
+  rpc Stop(NoInput) returns (EngineState) {
+    option (hive.domain.v1.guard) = "[:= [:get [:var :state] :phase] :searching]";
+    option (hive.domain.v1.updates) = "{:phase :stopping}";
+  }
+
+  // `bestmove` arrived.
+  rpc BestMove(NoInput) returns (EngineState) {
+    option (hive.domain.v1.guard) = "[:in [:get [:var :state] :phase] #{:searching :stopping}]";
+    option (hive.domain.v1.updates) = "{:phase :idle, :bestmove-owed 0}";
+  }
+
+  // Send `quit`. Only from rest: a running search is stopped first.
+  rpc Quit(NoInput) returns (EngineState) {
+    option (hive.domain.v1.guard) = "[:in [:get [:var :state] :phase] #{:handshake :idle}]";
+    option (hive.domain.v1.updates) = "{:phase :quit, :position-set false}";
+  }
+}

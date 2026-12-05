@@ -1,0 +1,14 @@
+{:mvn/repos
+ {"hive-gitea"
+  {:url "https://gitea.hive-mcp.com/api/packages/hive-agi/maven"}}
+
+ ;; The published module is dependency-free DATA. hive-domain is a
+ ;; generator, never a runtime dependency of what ships.
+ :paths ["src-generated" "resources"]
+
+ :deps {org.clojure/clojure {:mvn/version "1.12.1"}}
+
+ :aliases
+ {:generate
+  {:extra-deps {io.github.hive-agi/hive-domain {:git/url "git@gitea.hive-mcp.com:hive-agi/hive-domain.git" :git/tag "v0.3.0" :git/sha "9520c10"}}
+   :main-opts  ["-m" "hive-domain.proto" "domain-gen.edn"]}}}

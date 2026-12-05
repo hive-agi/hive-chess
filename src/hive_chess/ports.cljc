@@ -1,0 +1,46 @@
+(ns hive-chess.ports
+  "The ports of hive-chess. Protocols only, no requires: this namespace loads
+  on every host the portable core reaches (JVM, ClojureScript, cljrs, cljw).
+
+  Every method answers a hive-dsl Result ({:ok value} or an error value with
+  a keyword :error in the :chess/* family). No method throws for a refusal.
+
+  Shapes named here (Analysis, Line, Position) are the types of the DomainSpec
+  generated from modules/chess/proto/chess/v1/chess.proto.")
+
+(defprotocol IEngine
+  "One chess engine session. An implementation owns the transport (a UCI
+  subprocess on the JVM, a Wasm worker in a browser) and MUST follow the
+  :chess/engine machine of the DomainSpec: a command the machine's guard
+  refuses in the current phase is answered as an error, never sent."
+  (engine-id [this]
+    "A stable keyword or string naming the engine, e.g. \"lc0\".")
+  (start! [this]
+    "Launch and handshake (uci, setoption, isready). Ok value: a map with
+    :name, :author and :options as the engine declared them.")
+  (analyse! [this request]
+    "Search one position and wait for bestmove. request:
+      {:fen string            ; the root position, or :startpos
+       :moves [uci-move ...]  ; optional, played from :fen
+       :multipv pos-int       ; optional, default 1
+       :limit {:nodes n | :movetime-ms n | :depth n}}
+    Ok value: an Analysis map (:position :engine :lines :bestmove), lines
+    ordered by :multipv, each the deepest the engine reported.")
+  (stop! [this]
+    "Ask a running search to end early. The pending analyse! still returns.")
+  (quit! [this]
+    "End the session and release the transport. Idempotent."))
+
+(defprotocol IEngineCatalog
+  "Where engine launch specs come from: this project's config, or the engine
+  list a GUI already keeps (Nibbler's engines.json)."
+  (engine-specs [this]
+    "Ok value: a vector of {:id :path :args [string] :options {name value}}."))
+
+(defprotocol IBoardView
+  "A place a human can look at what the LLM is talking about."
+  (view-id [this]
+    "A stable keyword naming the view, e.g. :nibbler.")
+  (show! [this document]
+    "Display a document: {:pgn string} (an annotated game tree) or
+    {:fen string}. Ok value: a map describing what was opened."))

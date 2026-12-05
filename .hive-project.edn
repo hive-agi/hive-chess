@@ -1,0 +1,6 @@
+{:project-id  "hive-chess"
+ :description "IAddon that lets an LLM discuss and annotate chess positions while UCI engines (Lc0, Stockfish) calculate: analysis lines, legal moves, SAN, annotated PGN, and a Nibbler view."
+ :type        :library
+ :kg-backend  :datahike
+ :parent      "hive"
+ :carto       {:source-roots ["dev" "modules/chess/src-generated" "resources" "src" "test"]}}

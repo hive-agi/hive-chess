@@ -1,0 +1,56 @@
+{:mvn/repos
+ {"hive-gitea"
+  {:url "https://gitea.hive-mcp.com/api/packages/hive-agi/maven"}}
+
+ ;; modules/chess/src-generated is the DomainSpec emitted from
+ ;; modules/chess/proto/chess/v1/chess.proto: dependency-free data.
+ :paths ["src" "resources" "modules/chess/src-generated"]
+
+ :deps
+ {org.clojure/clojure   {:mvn/version "1.12.6"}
+  org.clojure/data.json {:mvn/version "2.5.2"}
+  metosin/malli         {:mvn/version "0.20.3"}
+
+  ;; The IAddon contract. Depending on the contract lib, never on a host
+  ;; namespace, is what lets any host mount this jar.
+  io.github.hive-agi/hive-addon {:mvn/version "1.1.14"}
+
+  ;; Result monad, rescue/guard. Portable (.cljc), so the core may use it.
+  io.github.hive-agi/hive-dsl   {:mvn/version "0.7.2"}}
+
+ :aliases
+ {;; Every DomainSpec task runs through this alias: gen, verify, check, tla,
+  ;; prove. Modules are discovered from their domain-gen.edn. hive-domain is
+  ;; a generator and a checker, never a runtime dependency of what ships.
+  ;; A git coordinate until 0.3.0 is published to the registry.
+  :domain
+  {:replace-paths []
+   :extra-deps {io.github.hive-agi/hive-domain {:git/url "git@gitea.hive-mcp.com:hive-agi/hive-domain.git"
+                                                :git/tag "v0.3.0"
+                                                :git/sha "9520c10"}
+                org.clojure/test.check {:mvn/version "1.1.3"}}
+   :main-opts ["-m" "hive-domain.workspace"]}
+
+  :test
+  {:extra-paths ["test"]
+   :extra-deps {lambdaisland/kaocha    {:mvn/version "1.91.1392"}
+                org.clojure/test.check {:mvn/version "1.1.3"}
+                io.github.hive-agi/hive-test {:mvn/version "0.5.5"}
+                io.github.hive-agi/hive-domain {:git/url "git@gitea.hive-mcp.com:hive-agi/hive-domain.git"
+                                                :git/tag "v0.3.0"
+                                                :git/sha "9520c10"}}
+   ;; Without :main-opts, `clojure -M:test` starts a REPL and runs no tests.
+   :main-opts ["-m" "kaocha.runner"]}
+
+  ;; Interactive development: `clojure -M:test:nrepl`. Listed last so its
+  ;; main-opts win over :test's.
+  :nrepl
+  {:extra-paths ["dev"]
+   :extra-deps {nrepl/nrepl       {:mvn/version "1.8.0"}
+                cider/cider-nrepl {:mvn/version "0.62.2"}}
+   :main-opts  ["-m" "nrepl.cmdline"
+                "--middleware" "[cider.nrepl/cider-middleware]"]}
+
+  :build
+  {:deps {io.github.hive-agi/hive-build {:mvn/version "0.3.5"}}
+   :ns-default hive-build.api}}}

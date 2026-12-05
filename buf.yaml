@@ -1,0 +1,8 @@
+version: v1
+name: buf.build/hive-chess/domain
+lint:
+  use:
+    - DEFAULT
+breaking:
+  use:
+    - FILE

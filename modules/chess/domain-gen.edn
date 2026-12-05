@@ -1,0 +1,10 @@
+{:project-dir "."
+ :proto-paths ["proto"]
+ :files ["chess/v1/chess.proto"]
+ :namespace hive-chess.domain.generated.chess
+ :output-dir "src-generated"
+ :domain-id :chess/v1
+ :domain-version "0.1.0"
+ :kondo-export {:group "hive-chess"
+                :artifact "chess-domain"
+                :resources-dir "resources"}}
