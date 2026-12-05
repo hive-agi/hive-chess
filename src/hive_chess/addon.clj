@@ -24,6 +24,13 @@
 
 (def owner "hive.chess")
 
+(def default-config
+  "What holds when the host passes no config of its own. Lc0's batch is capped
+   because this engine usually runs beside the one Nibbler started on the same
+   GPU: at the default batch a second Lc0 fails with a CUDA out-of-memory on an
+   8 GB card and never answers."
+  {:engine-options {"lc0" {"BackendOptions" "max_batch=64"}}})
+
 ;; ---------------------------------------------------------------------------
 ;; Engines, created on demand
 
@@ -43,7 +50,12 @@
    The catalog entry is Nibbler's own; `:engine-options` of the addon config
    ({engine-id {option value}}) is laid over its options. That is where a host
    sharing one GPU between Nibbler's engine and this one caps the batch size,
-   without editing the list Nibbler owns."
+   without editing the list Nibbler owns.
+
+   Creation is under a lock on the engine table: a client that sends several
+   calls at once must get ONE engine per id. Without it each call made its
+   own, every one launched a process, and all but the last were orphaned
+   holding GPU memory."
   [state id]
   (let [{:keys [ready? catalog engines settings]} @state
         path (:engines-file settings)]
@@ -65,11 +77,12 @@
               :else
               (let [key     (str (:id chosen))
                     overlay (get (:engine-options settings) key)]
-                (if-let [made (get @engines key)]
-                  {:ok made}
-                  (let [made (process/engine (update chosen :options merge overlay))]
-                    (swap! engines assoc key made)
-                    {:ok made}))))))))))
+                (locking engines
+                  (if-let [made (get @engines key)]
+                    {:ok made}
+                    (let [made (process/engine (update chosen :options merge overlay))]
+                      (swap! engines assoc key made)
+                      {:ok made})))))))))))
 
 (defn- health-of
   "The health report body. Split out of the method so that its one catch
@@ -173,6 +186,7 @@
 
 (defn addon-ctor
   "Host entry point. `config` may carry :engines-file, :engine, :command,
-   :out-dir and :launch!; anything absent resolves to Nibbler's own defaults."
+   :out-dir, :launch! and :engine-options; anything absent resolves to
+   Nibbler's own defaults and to `default-config`."
   [config]
-  (->ChessAddon (atom {:ready? false}) (or config {})))
+  (->ChessAddon (atom {:ready? false}) (merge default-config config)))

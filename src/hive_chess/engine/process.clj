@@ -47,8 +47,9 @@
 
 (defn- await-kind
   "Take parsed lines until one of `kind` arrives. {:ok {:seen [...] :hit
-  line}}, {:error :chess/engine-died} at end of output, or
-  {:error :chess/engine-timeout :seen [...]} after timeout-ms."
+  line}}, {:error :chess/engine-died :seen [...]} at end of output, or
+  {:error :chess/engine-timeout :seen [...]} after timeout-ms. Both refusals
+  carry what was seen: an engine's last words explain its death."
   [state kind timeout-ms]
   (let [^LinkedBlockingQueue queue (:queue @state)
         deadline (+ (System/currentTimeMillis) timeout-ms)]
@@ -57,7 +58,7 @@
             line (when (pos? left) (.poll queue left TimeUnit/MILLISECONDS))]
         (cond
           (nil? line)                  {:error :chess/engine-timeout :waiting-for kind :seen seen}
-          (= :eof (:uci/kind line))    {:error :chess/engine-died :waiting-for kind}
+          (= :eof (:uci/kind line))    {:error :chess/engine-died :waiting-for kind :seen seen}
           (= kind (:uci/kind line))    {:ok {:seen seen :hit line}}
           :else                        (recur (conj seen line)))))))
 
@@ -80,10 +81,19 @@
     (.isAlive process)))
 
 (defn- failed!
-  "An engine that died or stopped answering is released, and the error says so."
+  "An engine that died or stopped answering is released, and the error says so.
+  The lines it was seen to say are replaced by the last few that were not UCI
+  (:engine-said): those are its own words about what went wrong, and the rest
+  is search output nobody can act on."
   [state error]
   (release! state)
-  (assoc error :engine (:id @state)))
+  (let [said (->> (:seen error)
+                  (filter #(= :unknown (:uci/kind %)))
+                  (keep :line)
+                  (take-last 3)
+                  vec)]
+    (cond-> (assoc (dissoc error :seen) :engine (:id @state))
+      (seq said) (assoc :engine-said said))))
 
 (defn- declared
   "What the engine said about itself during the handshake."
@@ -93,9 +103,15 @@
    :options (into {} (map (juxt :name #(dissoc % :uci/kind :name)))
                   (filter #(= :option (:uci/kind %)) lines))})
 
-(defn- launch! [state {:keys [path args]}]
+(defn- launch!
+  "Start the process and its reader. The engine's error stream is merged into
+  its output on purpose: what an engine says there (a CUDA out-of-memory, a
+  missing weights file) is the only explanation of a search that never
+  answers. Such a line is not UCI, so the codec keeps it as :unknown and
+  `failed!` quotes it."
+  [state {:keys [path args]}]
   (let [process (-> (ProcessBuilder. ^java.util.List (into [(str path)] (map str args)))
-                    (.redirectError java.lang.ProcessBuilder$Redirect/DISCARD)
+                    (.redirectErrorStream true)
                     (.start))
         queue   (LinkedBlockingQueue.)
         in      (io/reader (.getInputStream process))
@@ -245,10 +261,22 @@
     (locking lock
       (swap! state update :busy (fnil inc 0))
       (try
-        (let [started (start state spec opts)]
-          (if (:error started)
-            started
-            (analyse state spec opts request)))
+        (let [once (fn []
+                     (let [started (start state spec opts)]
+                       (if (:error started)
+                         started
+                         (analyse state spec opts request))))
+              answer (once)]
+          ;; An engine that died under the search (a GPU backend that threw,
+          ;; a killed process) was released by `failed!`, so the session is
+          ;; down and a relaunch is legal. One retry, then the death is
+          ;; reported with what the engine said both times.
+          (if (= :chess/engine-died (:error answer))
+            (let [again (once)]
+              (if (:error again)
+                (assoc again :retried true :first-death (:engine-said answer))
+                again))
+            answer))
         (finally (swap! state update :busy (fnil dec 1))))))
   (stop! [_]
     ;; Not under the lock: the point is to reach a search that holds it, and
