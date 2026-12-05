@@ -180,6 +180,20 @@
       (is (= {:ok {:engine "fake" :phase :down}} (ports/quit! engine)))
       (is (= :down (process/phase engine))))))
 
+(deftest a-quit-session-relaunches-on-the-next-command
+  (let [engine (fake "ok")]
+    (try
+      (ports/start! engine)
+      (ports/quit! engine)
+      (is (= :down (process/phase engine)))
+      (testing "analyse! brings a quit session back rather than refusing"
+        (let [answer (ports/analyse! engine {:fen :startpos :limit {:nodes 5}})]
+          (is (= "e2e4" (:bestmove (:ok answer))))
+          (is (= :idle (process/phase engine)))))
+      (testing "and start! hands back the declared engine again"
+        (is (= "Fake 1.0" (:name (:ok (ports/start! engine))))))
+      (finally (ports/quit! engine)))))
+
 (deftest quit-after-a-search-in-flight-ends-the-session
   (let [engine (fake "slow" {:search-timeout-ms 60000 :stop-timeout-ms 3000})]
     (try
