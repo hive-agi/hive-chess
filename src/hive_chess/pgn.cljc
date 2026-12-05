@@ -20,7 +20,8 @@
 (defn- movetext
   "The words of one line. `turn` and `number` describe the position the line
   starts from. A Black move is numbered (`12...`) when it opens the line or
-  follows a comment or a variation."
+  follows any token a reader would have to skip: a NAG, a comment or a
+  variation."
   [turn number nodes]
   (loop [nodes nodes turn turn number number numbered? true out []]
     (if (empty? nodes)
@@ -36,22 +37,32 @@
                      comment        (conj (comment-text comment))
                      (seq variations)
                      (into (mapcat (fn [variation]
-                                     (concat ["("] (movetext turn number variation) [")"]))
+                                     (concat [(str \()] (movetext turn number variation) [(str \))]))
                                    variations)))]
         (recur (rest nodes)
                (if (= :w turn) :b :w)
                (if (= :b turn) (inc number) number)
-               (boolean (or comment (seq variations)))
+               (boolean (or (seq nags) comment (seq variations)))
                words)))))
 
 (def ^:private roster ["Event" "Site" "Date" "Round" "White" "Black" "Result"])
 
+(defn- header-order
+  "The sort key of a tag outside the seven-tag roster: PGN wants SetUp before
+  the FEN it applies to, and both before any other extra tag."
+  [tag]
+  (cond
+    (= "SetUp" tag) [0 tag]
+    (= "FEN" tag)   [1 tag]
+    :else           [2 tag]))
+
 (defn- header-lines [headers]
   (let [named (merge {"Event" "?" "Site" "?" "Date" "????.??.??" "Round" "?"
                       "White" "?" "Black" "?" "Result" "*"}
-                     headers)]
+                     headers)
+        extra (sort-by header-order (remove (set roster) (keys named)))]
     (map (fn [k] (str "[" k " \"" (str/replace (str (get named k)) "\"" "'") "\"]"))
-         (concat roster (sort (remove (set roster) (keys named)))))))
+         (concat roster extra))))
 
 (defn render
   "The PGN text of a game:

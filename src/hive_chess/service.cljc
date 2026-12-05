@@ -53,9 +53,10 @@
   (let [reached (reach request)]
     (if (:error reached)
       reached
-      (let [{:keys [start position san]} (:ok reached)]
+      (let [{:keys [start position] :as reached-ok} (:ok reached)
+            played (:san reached-ok)]
         {:ok (cond-> (assoc (described position) :board (board/render position))
-               (seq san) (assoc :played (hive-chess.san/numbered start san)))}))))
+               (seq played) (assoc :played (san/numbered start played)))}))))
 
 (defn- described-line
   "One engine line for a reader: SAN, a numbered text, and the evaluation
@@ -114,10 +115,12 @@
   (let [reached (reach request)]
     (if (:error reached)
       reached
-      (let [{:keys [start position uci san]} (:ok reached)]
+      (let [{:keys [start position] :as reached-ok} (:ok reached)
+            ucis   (:uci reached-ok)
+            sans   (:san reached-ok)]
         {:ok (assoc (described position)
-                    :uci uci :san san
-                    :moves (hive-chess.san/numbered start san))}))))
+                    :uci ucis :san sans
+                    :moves (san/numbered start sans))}))))
 
 ;; ---------------------------------------------------------------------------
 ;; Annotation
@@ -184,19 +187,21 @@
   (let [reached (reach request)]
     (if (:error reached)
       reached
-      (let [{:keys [start position uci san]} (:ok reached)
+      (let [{:keys [start position] :as reached-ok} (:ok reached)
+            ucis    (:uci reached-ok)
+            sans    (:san reached-ok)
             by-move (into {} (map (juxt :at identity)) annotations)
-            stray   (remove #(and (integer? %) (<= 1 % (count uci))) (keys by-move))]
+            stray   (remove #(and (integer? %) (<= 1 % (count ucis))) (keys by-move))]
         (if (seq stray)
-          {:error :chess/annotation-out-of-range :at (vec stray) :moves (count uci)
+          {:error :chess/annotation-out-of-range :at (vec stray) :moves (count ucis)
            :problem "each annotation needs :at, the number of a mainline move counted from 1"}
-          (let [built (tree start uci san by-move)]
+          (let [built (tree start ucis sans by-move)]
             (if (:error built)
               built
               {:ok {:pgn   (pgn/render {:position start :tree (:ok built)
                                         :headers headers :comment comment})
                     :fen   (fen/emit position)
-                    :moves (hive-chess.san/numbered start san)}})))))))
+                    :moves (san/numbered start sans)}})))))))
 
 (defn show
   "Put an annotated game (the request of `annotate`) or a bare position in
