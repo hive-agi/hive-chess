@@ -128,6 +128,32 @@
         (is (some? (:process (state engine)))))
       (finally (ports/quit! engine)))))
 
+(deftest an-engine-that-dies-at-rest-is-noticed-by-the-next-search
+  (let [engine (process/engine {:id "dying" :path "bash"
+                                :args ["-c" "echo uciok; echo readyok; sleep 0.2"]})]
+    (try
+      (is (map? (:ok (ports/start! engine))))
+      (await-phase engine :idle 5000)
+      (testing "the process exits on its own while the session rests at idle"
+        (let [^Process gone (:process (state engine))]
+          (is (loop [n 0] (cond (not (.isAlive gone)) true
+                                (> n 1000) false
+                                :else (do (Thread/sleep 2) (recur (inc n)))))
+              "the scripted engine exited")
+          (is (= :idle (process/phase engine))
+              "the adapter does not notice the exit while it rests")))
+      (testing "so the next search must answer engine-died, not an io failure"
+        (let [answer (ports/analyse! engine {:fen :startpos :limit {:nodes 5}})]
+          (is (= :chess/engine-died (:error answer)) (str answer))
+          (is (nil? (:problem answer)))
+          (is (= "dying" (:engine answer)))
+          (is (= :down (process/phase engine)))
+          (is (nil? (:process (state engine))))))
+      (testing "and the one after that relaunches a fresh process"
+        (let [again (ports/analyse! engine {:fen :startpos :limit {:nodes 5}})]
+          (is (= :chess/engine-died (:error again)))))
+      (finally (ports/quit! engine)))))
+
 (deftest a-path-that-is-not-an-engine-fails-the-launch
   (let [engine (process/engine {:id "ghost" :path "/nonexistent/lc0-nowhere" :args []})
         answer (ports/start! engine)]
@@ -155,21 +181,24 @@
       (is (= :down (process/phase engine))))))
 
 (deftest quit-after-a-search-in-flight-ends-the-session
-  (let [engine (fake "slow" {:search-timeout-ms 1500 :stop-timeout-ms 3000})]
+  (let [engine (fake "slow" {:search-timeout-ms 60000 :stop-timeout-ms 3000})]
     (try
       (ports/start! engine)
       (drain! engine)
-      (let [searching (future (ports/analyse! engine {:fen :startpos}))]
+      (let [searching (future (ports/analyse! engine {:fen :startpos}))
+            began (System/currentTimeMillis)]
         (is (await-phase engine :searching 5000) "the search started")
         (testing "quit ends the session cleanly and releases the process"
           (is (= :down (:phase (:ok (ports/quit! engine)))))
           (is (= :down (process/phase engine)))
           (is (nil? (:process (state engine)))))
+        (testing "quit stops the search itself instead of waiting out the budget"
+          (is (< (- (System/currentTimeMillis) began) 10000)))
         (is (= "d2d4" (:bestmove (:ok @searching)))))
       (finally (ports/quit! engine)))))
 
 (deftest stop-while-idle-is-refused-and-writes-nothing
-  (let [engine (fake "slow")]
+  (let [engine (fake "slow" {:search-timeout-ms 300 :stop-timeout-ms 3000})]
     (try
       (ports/start! engine)
       (drain! engine)
