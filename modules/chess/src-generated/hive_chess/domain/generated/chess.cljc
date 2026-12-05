@@ -509,6 +509,19 @@
                       #{:stopping :searching}],
                      :updates {:phase :idle, :bestmove-owed 0},
                      :input-domain [{}]},
+                    :crash
+                    {:id :chess/crash,
+                     :state :chess/engine-state,
+                     :input :chess/no-input,
+                     :guard
+                     [:in
+                      [:get [:var :state] :phase]
+                      #{:handshake :idle :stopping :searching}],
+                     :updates
+                     {:phase :down,
+                      :position-set false,
+                      :bestmove-owed 0},
+                     :input-domain [{}]},
                     :go
                     {:id :chess/go,
                      :state :chess/engine-state,

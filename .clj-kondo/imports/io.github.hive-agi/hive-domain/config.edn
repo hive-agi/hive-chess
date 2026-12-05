@@ -1,0 +1,2 @@
+{:lint-as
+ {typed.clojure/defalias clojure.core/def}}

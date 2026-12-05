@@ -16,7 +16,14 @@
   io.github.hive-agi/hive-addon {:mvn/version "1.1.14"}
 
   ;; Result monad, rescue/guard. Portable (.cljc), so the core may use it.
-  io.github.hive-agi/hive-dsl   {:mvn/version "0.7.2"}}
+  io.github.hive-agi/hive-dsl   {:mvn/version "0.7.2"}
+
+  ;; The engine session steps the :chess/engine machine of the generated
+  ;; DomainSpec through hive-domain.transition. A git coordinate until 0.3.0
+  ;; is published to the registry.
+  io.github.hive-agi/hive-domain {:git/url "git@gitea.hive-mcp.com:hive-agi/hive-domain.git"
+                                  :git/tag "v0.3.0"
+                                  :git/sha "9520c10"}}
 
  :aliases
  {;; Every DomainSpec task runs through this alias: gen, verify, check, tla,

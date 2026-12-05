@@ -136,6 +136,13 @@ service Engine {
     option (hive.domain.v1.updates) = "{:phase :idle, :bestmove-owed 0}";
   }
 
+  // The process died or its output ended. Whatever it owed is gone with it,
+  // and the session may be launched again.
+  rpc Crash(NoInput) returns (EngineState) {
+    option (hive.domain.v1.guard) = "[:in [:get [:var :state] :phase] #{:handshake :idle :searching :stopping}]";
+    option (hive.domain.v1.updates) = "{:phase :down, :position-set false, :bestmove-owed 0}";
+  }
+
   // Send `quit`. Only from rest: a running search is stopped first.
   rpc Quit(NoInput) returns (EngineState) {
     option (hive.domain.v1.guard) = "[:in [:get [:var :state] :phase] #{:handshake :idle}]";
