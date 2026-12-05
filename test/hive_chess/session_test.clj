@@ -101,8 +101,8 @@
   (doseq [state [session/initial (ok (ready-state) :chess/go)]]
     (is (= :chess/engine-refused (:error (session/fire state :chess/quit)))))
   (testing "quit is allowed from the handshake and from idle"
-    (is (= :quit (session/phase (ok session/initial :chess/quit))))
-    (is (= :quit (session/phase (ok (ok session/initial :chess/launch) :chess/quit))))))
+    (is (= :quit (session/phase (ok (ok session/initial :chess/launch) :chess/quit))))
+    (is (= :quit (session/phase (ok (ready-state) :chess/quit))))))
 
 (deftest crash-reaches-the-initial-state-from-every-live-phase
   (let [searching (ok (ready-state) :chess/go)]
@@ -119,8 +119,11 @@
     (is (= :down (:phase refusal)))))
 
 (deftest crash-from-quit-is-refused
-  (let [quit (ok session/initial :chess/quit)]
-    (is (= :chess/engine-refused (:error (session/fire quit :chess/crash))))))
+  (let [quit (ok (ready-state) :chess/quit)
+        refusal (session/fire quit :chess/crash)]
+    (is (= :chess/engine-refused (:error refusal)))
+    (is (= :quit (:phase refusal)))
+    (is (= :chess/crash (:transition refusal)))))
 
 (deftest an-unknown-transition-is-named
   (doseq [state [session/initial (ready-state)]]
