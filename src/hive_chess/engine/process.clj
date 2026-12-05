@@ -33,14 +33,16 @@
 
 (defn- read-loop
   "Parse the engine's output into the queue until the stream ends, then
-  mark the end so that a waiting reader never blocks for a dead engine."
+  mark the end so that a waiting reader never blocks for a dead engine. A
+  broken pipe is the normal way a dying engine ends its output, so the
+  exception is not an error to report: the :eof marker is."
   [^BufferedReader in ^LinkedBlockingQueue queue]
   (try
     (loop []
       (when-let [line (.readLine in)]
         (.put queue (uci/parse-line line))
         (recur)))
-    (catch Exception _ nil)
+    (catch Exception _why-the-output-ended nil)
     (finally (.put queue {:uci/kind :eof}))))
 
 (defn- await-kind
@@ -67,6 +69,15 @@
     (.destroyForcibly process))
   (fire! state :chess/crash)
   (swap! state dissoc :process :out :queue :declared))
+
+(defn- alive?
+  "True while the engine process still runs. An engine may exit on its own at
+  rest, so the session has to ask the process, not its own phase, before it
+  writes: a dead stream rejects the write and the error would be a bare io
+  failure where the truth is that the engine died."
+  [state]
+  (when-let [^Process process (:process @state)]
+    (.isAlive process)))
 
 (defn- failed!
   "An engine that died or stopped answering is released, and the error says so."
@@ -110,7 +121,15 @@
             (do (swap! state assoc :declared told)
                 {:ok told})))))))
 
-(defn- start [state spec opts]
+(defn- start
+  "Bring the engine up and handshake it, or answer what it declared when it is
+  already up. The process is asked whether it is alive: an engine that exited
+  on its own while the session rested is released here, so the search that
+  follows never writes into a dead stream."
+  [state spec opts]
+  (when-not (alive? state)
+    (when-not (= :down (session/phase (:session @state)))
+      (release! state)))
   (if (= :idle (session/phase (:session @state)))
     {:ok (:declared @state)}
     (let [launched (fire! state :chess/launch)]
@@ -122,9 +141,9 @@
             (if (:error shaken)
               (failed! state shaken)
               (do (fire! state :chess/ready) shaken)))
-          (catch Exception e
+          (catch Exception why-the-launch-failed
             (failed! state {:error :chess/engine-launch-failed
-                            :path (:path spec) :problem (ex-message e)})))))))
+                            :path (:path spec) :problem (ex-message why-the-launch-failed)})))))))
 
 (defn- search-result
   "Wait for bestmove. When the search outlives its budget, send stop (through
@@ -158,26 +177,63 @@
                     :engine   (:id spec)
                     :lines    (uci/lines seen)
                     :bestmove (:move hit)}})))
-        (catch Exception e
-          (failed! state {:error :chess/engine-io :problem (ex-message e)}))))))
+        (catch Exception why-the-write-failed
+          ;; a broken pipe to the engine: report it as the io failure it is
+          (failed! state {:error :chess/engine-io
+                          :problem (ex-message why-the-write-failed)}))))))
 
-(defn- quit [state]
-  (when (:process @state)
+(defn- stop-and-settle!
+  "Stop a search in flight and wait for the session to come back to rest, so
+  that `quit` is legal from the machine afterwards. Runs outside the lock on
+  purpose: the point is to reach a search that holds it, and the analyse that
+  holds it takes the bestmove and fires best-move itself. A phase is also
+  given a moment to become :searching, because an analyse may hold the lock
+  before its go has moved it. True when the session settled."
+  [state stop-timeout-ms]
+  (let [deadline (+ (System/currentTimeMillis) stop-timeout-ms)]
+    (loop [stopped? false]
+      (let [phase (session/phase (:session @state))]
+        (cond
+          (and (= :searching phase) (not stopped?))
+          (let [stopped (fire! state :chess/stop)]
+            (when (:ok stopped) (send! state [:stop]))
+            (recur (boolean (:ok stopped))))
+
+          (#{:idle :down} phase)
+          true
+
+          (> (System/currentTimeMillis) deadline)
+          false
+
+          :else
+          (do (Thread/sleep 5) (recur stopped?)))))))
+
+(defn- quit
+  "End the session and release the transport. A search in flight is stopped
+  and allowed to answer first, so quit does not wait out the search budget;
+  the analyse that held it still returns its bestmove. Whatever is already
+  gone is cleaned up anyway."
+  [state lock opts]
+  (when (pos? (:busy @state 0))
+    (stop-and-settle! state (:stop-timeout-ms opts)))
+  (locking lock
     (try
-      (when (= :searching (session/phase (:session @state)))
-        (when (:ok (fire! state :chess/stop))
-          (send! state [:stop])
-          (when (:ok (await-kind state :bestmove 5000))
-            (fire! state :chess/best-move))))
+      (when (= :stopping (session/phase (:session @state)))
+        (fire! state :chess/best-move))
       (when (:ok (fire! state :chess/quit))
         (send! state [:quit]))
-      (let [^Process process (:process @state)]
+      (when-let [^Process process (:process @state)]
         (when-not (.waitFor process 3 TimeUnit/SECONDS)
           (.destroyForcibly process)))
-      (catch Exception _
-        (some-> ^Process (:process @state) .destroyForcibly))))
+      (catch Exception why-the-quit-was-cut-short
+        ;; the pipe may be broken already: nothing more can be said, but the
+        ;; process still has to go
+        (when why-the-quit-was-cut-short
+          (some-> ^Process (:process @state) .destroyForcibly)))))
+  (when-let [^Process process (:process @state)]
+    (.destroyForcibly process))
   (swap! state #(-> %
-                    (dissoc :process :out :queue :declared)
+                    (dissoc :process :out :queue :declared :busy)
                     (assoc :session session/initial)))
   {:ok {:engine (:id @state) :phase :down}})
 
@@ -187,16 +243,20 @@
   (start! [_] (locking lock (start state spec opts)))
   (analyse! [_ request]
     (locking lock
-      (let [started (start state spec opts)]
-        (if (:error started)
-          started
-          (analyse state spec opts request)))))
+      (swap! state update :busy (fnil inc 0))
+      (try
+        (let [started (start state spec opts)]
+          (if (:error started)
+            started
+            (analyse state spec opts request)))
+        (finally (swap! state update :busy (fnil dec 1))))))
   (stop! [_]
-    ;; Not under the lock: the point is to reach a search that holds it.
+    ;; Not under the lock: the point is to reach a search that holds it, and
+    ;; the machine refuses the stop unless a search is running.
     (let [stopped (fire! state :chess/stop)]
       (when (:ok stopped) (send! state [:stop]))
       stopped))
-  (quit! [_] (locking lock (quit state))))
+  (quit! [_] (quit state lock opts)))
 
 (defn engine
   "An IEngine over the UCI program at (:path spec). spec is one entry of
@@ -207,8 +267,3 @@
    (->UciProcess spec (merge defaults opts)
                  (atom {:id (:id spec) :session session/initial})
                  (Object.))))
-
-(defn phase
-  "The session phase of an engine made by `engine`."
-  [^UciProcess engine]
-  (session/phase (:session @(:state engine))))
