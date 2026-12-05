@@ -267,3 +267,8 @@
    (->UciProcess spec (merge defaults opts)
                  (atom {:id (:id spec) :session session/initial})
                  (Object.))))
+
+(defn phase
+  "The session phase of an engine made by `engine`."
+  [^UciProcess engine]
+  (session/phase (:session @(:state engine))))
