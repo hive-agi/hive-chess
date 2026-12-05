@@ -38,7 +38,12 @@
 
 (defn- ensure-engine
   "The engine for `id`, created once and kept. An error value names the
-   engines file, because that is the file a user has to fix."
+   engines file, because that is the file a user has to fix.
+
+   The catalog entry is Nibbler's own; `:engine-options` of the addon config
+   ({engine-id {option value}}) is laid over its options. That is where a host
+   sharing one GPU between Nibbler's engine and this one caps the batch size,
+   without editing the list Nibbler owns."
   [state id]
   (let [{:keys [ready? catalog engines settings]} @state
         path (:engines-file settings)]
@@ -58,10 +63,11 @@
                           "the engine list is empty")}
 
               :else
-              (let [key (str (:id chosen))]
+              (let [key     (str (:id chosen))
+                    overlay (get (:engine-options settings) key)]
                 (if-let [made (get @engines key)]
                   {:ok made}
-                  (let [made (process/engine chosen)]
+                  (let [made (process/engine (update chosen :options merge overlay))]
                     (swap! engines assoc key made)
                     {:ok made}))))))))))
 

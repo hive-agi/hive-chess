@@ -4,7 +4,7 @@
  :addon/version      "0.1.0"
  :addon/init-ns      "hive-chess.addon"
  :addon/init-fn      "addon-ctor"
- :addon/config       {}
+ :addon/config       {:engine-options {"lc0" {"BackendOptions" "max_batch=64"}}}
  :addon/capabilities #{:tools :health-reporting}
  :addon/dependencies #{}
  ;; Lazy: an engine is a subprocess holding a GPU and Nibbler is a window most
