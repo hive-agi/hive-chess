@@ -1,0 +1,18 @@
+{:addon/id           "hive.chess"
+ :addon/kind         :addon
+ :addon/type         :external
+ :addon/version      "0.1.0"
+ :addon/init-ns      "hive-chess.addon"
+ :addon/init-fn      "addon-ctor"
+ :addon/config       {}
+ :addon/capabilities #{:tools :health-reporting}
+ :addon/dependencies #{}
+ ;; Lazy: an engine is a subprocess holding a GPU and Nibbler is a window most
+ ;; sessions never open, so the addon is mounted on the first call to its tool
+ ;; and released after fifteen idle minutes. No :addon/surface on purpose: the
+ ;; tool carries the live command list, so a declared copy would drift.
+ :addon/lifecycle    {:policy :lazy :idle-ms 900000}
+ :addon/description  "Chess on a UCI engine, with Nibbler as the board: one tool whose commands analyse, describe, check, annotate and show a position while the model explains it."
+ :addon/license      "MIT"
+ :addon/maturity     :alpha
+ :addon/trust-class  :foss}

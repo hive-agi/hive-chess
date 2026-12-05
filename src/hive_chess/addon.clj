@@ -1,0 +1,172 @@
+(ns hive-chess.addon
+  "The IAddon. Wiring only.
+
+   Note what this namespace does NOT require: `hive-mcp`. hive-mcp is the
+   host, a runtime rather than a dependency, and a load-time require on it
+   would make the published jar unresolvable from a maven fetch. What the host
+   needs from this addon is expressed as a contract,
+   `hive-addon.protocol/IAddon`, and the host injects itself.
+
+   `initialize!` deliberately does NOT launch an engine. A chess engine is a
+   subprocess holding a GPU; mounting an addon must not pay for one that the
+   session never uses, so engines are created on the first analyse that names
+   them and kept per id until shutdown. The same holds for the view: Nibbler
+   is only started by a show."
+  (:require [hive-addon.protocol :as addon]
+            [hive-chess.engine.process :as process]
+            [hive-chess.ports :as ports]
+            [hive-chess.tools :as tools]
+            [hive-chess.view.nibbler :as nibbler]))
+
+;; Copyright (C) 2026 Pedro Gomes Branquinho (BuddhiLW) <pedrogbranquinho@gmail.com>
+;;
+;; SPDX-License-Identifier: MIT
+
+(def owner "hive.chess")
+
+;; ---------------------------------------------------------------------------
+;; Engines, created on demand
+
+(defn- spec-for
+  "The catalog entry an analyse asked for. `id` nil means the default: the
+   configured :engine, else the first spec the catalog lists."
+  [specs id default-id]
+  (let [wanted (or id default-id)]
+    (if wanted
+      (first (filter #(= (str wanted) (str (:id %))) specs))
+      (first specs))))
+
+(defn- ensure-engine
+  "The engine for `id`, created once and kept. An error value names the
+   engines file, because that is the file a user has to fix."
+  [state id]
+  (let [{:keys [ready? catalog engines settings]} @state
+        path (:engines-file settings)]
+    (if-not ready?
+      {:error :chess/no-engine :path path
+       :problem "the addon is not initialized"}
+      (let [listed (ports/engine-specs catalog)]
+        (if (:error listed)
+          (assoc listed :path path)
+          (let [chosen (spec-for (:ok listed) id (:engine settings))]
+            (cond
+              (nil? chosen)
+              {:error :chess/no-engine :engine id :path path
+               :known (mapv :id (:ok listed))
+               :problem (if (or id (:engine settings))
+                          "the engine list holds no engine with that id"
+                          "the engine list is empty")}
+
+              :else
+              (let [key (str (:id chosen))]
+                (if-let [made (get @engines key)]
+                  {:ok made}
+                  (let [made (process/engine chosen)]
+                    (swap! engines assoc key made)
+                    {:ok made}))))))))))
+
+(defn- health-of
+  "The health report body. Split out of the method so that its one catch
+   covers every step, and so the report stays readable."
+  [state]
+  (let [{:keys [ready? catalog engines settings]} @state]
+    (if-not ready?
+      {:status :down :details {:initialized? false}}
+      (let [listed  (ports/engine-specs catalog)
+            known   (if (:error listed) [] (mapv :id (:ok listed)))
+            created (if engines @engines {})
+            phases  (into {} (map (fn [[id e]] [id (process/phase e)]) created))
+            live    (filter #{:idle :searching :stopping} (vals phases))]
+        {:status (if (and (seq known) (seq live)) :ok :degraded)
+         :details {:initialized? true
+                   :engines-file  (:engines-file settings)
+                   :engines-known known
+                   :engines       phases
+                   :reason        (cond
+                                    (:error listed) (:error listed)
+                                    (empty? known)  :chess/no-engine
+                                    (empty? live)   :no-engine-started)
+                   :hint          (cond
+                                    (:error listed) "The engine list could not be read; Nibbler's engines.json is where engines come from."
+                                    (empty? known)  "The engine list is empty; add an engine in Nibbler."
+                                    (empty? live)   "No engine is running yet; the first analyse starts one.")}}))))
+
+;; ---------------------------------------------------------------------------
+;; The addon
+
+(defrecord ChessAddon [state config]
+  addon/IAddon
+
+  (addon-id [_] owner)
+  (addon-type [_] :external)
+  (capabilities [_] #{:tools :health-reporting})
+
+  (initialize! [_ cfg]
+    (try
+      (if (:ready? @state)
+        {:success? true :already-initialized? true}
+        (let [settings (merge config cfg)
+              opts     (cond-> {}
+                         (:engines-file settings) (assoc :engines-file (:engines-file settings))
+                         (:command settings) (assoc :command (:command settings))
+                         (:out-dir settings) (assoc :out-dir (:out-dir settings))
+                         (:launch! settings) (assoc :launch! (:launch! settings)))
+              ;; Nibbler is both ports: the engine list it already keeps is the
+              ;; catalog, and the window it opens is the view.
+              view     (nibbler/nibbler opts)
+              ctx      {:engine-for (fn [id] (ensure-engine state id))
+                        :view view
+                        :catalog view}]
+          ;; Nothing is launched here. The engine atom starts empty on purpose:
+          ;; an engine exists once something asks for it.
+          (reset! state {:ready?   true
+                         :settings settings
+                         :view     view
+                         :catalog  view
+                         :ctx      ctx
+                         :engines  (atom {})})
+          {:success? true :errors []}))
+      (catch Exception why-the-init-failed
+        {:success? false
+         :errors [(str "hive-chess failed to initialize: " (ex-message why-the-init-failed))]})))
+
+  (shutdown! [_]
+    (let [{:keys [engines]} @state]
+      (doseq [engine (vals (if engines @engines {}))]
+        ;; quit! is idempotent by contract; a double shutdown must not throw
+        (try
+          (ports/quit! engine)
+          (catch Exception why-the-quit-failed
+            (when why-the-quit-failed :ignored))))
+      (when engines (reset! engines {})))
+    (reset! state {:ready? false})
+    nil)
+
+  (tools [_]
+    (let [{:keys [ready? ctx]} @state]
+      (if ready?
+        [(tools/tool-def ctx)]
+        [])))
+
+  (schema-extensions [_] {})
+
+  (excluded-tools [_] #{})
+
+  (hooks [_] {})
+
+  ;; Health must never throw: a health check that dies reports nothing, and
+  ;; that reads as a broken host rather than as an engine nobody started.
+  (health [_]
+    (try
+      (health-of state)
+      (catch Exception why-the-health-failed
+        {:status :down
+         :details {:initialized? true
+                   :reason :chess/health-failed
+                   :problem (ex-message why-the-health-failed)}}))))
+
+(defn addon-ctor
+  "Host entry point. `config` may carry :engines-file, :engine, :command,
+   :out-dir and :launch!; anything absent resolves to Nibbler's own defaults."
+  [config]
+  (->ChessAddon (atom {:ready? false}) (or config {})))

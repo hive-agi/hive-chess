@@ -1,1 +1,1 @@
-{:source-paths #{"dev" "modules/chess/src-generated" "src" "test" "test/resources"}, :project-specs [{:project-path "deps.edn", :classpath-cmd ["clojure" "-Spath"]}]}
+{:source-paths #{"dev" "modules/chess/src-generated" "resources" "src" "test" "test/resources"}, :project-specs [{:project-path "deps.edn", :classpath-cmd ["clojure" "-Spath"]}]}
