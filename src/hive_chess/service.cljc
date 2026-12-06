@@ -81,7 +81,9 @@
 (defn analyse
   "Ask the engine about a position. Besides the position, the request may
   carry :multipv (how many lines) and one limit: :nodes, :movetime-ms or
-  :depth. The answer lists the engine's lines best first."
+  :depth. The answer lists the engine's lines best first. When the engine ran
+  on its fallback (a slower backend, fewer nodes) the answer carries
+  :degraded, so a reader knows the lines are shallower than asked."
   [engine request]
   (let [reached (reach request)]
     (if (:error reached)
@@ -99,13 +101,15 @@
                                         :limit   (limit-of request)})]
             (if (:error answer)
               answer
-              (let [lines (mapv #(described-line position %) (get-in answer [:ok :lines]))]
-                {:ok {:fen    (fen/emit position)
-                      :turn   (side (:turn position))
-                      :engine (get-in answer [:ok :engine])
-                      :best   (first (:san (first lines)))
-                      :lines  lines
-                      :note   "eval is from White's point of view; score and wdl (permille) are for the side to move"}}))))))))
+              (let [lines    (mapv #(described-line position %) (get-in answer [:ok :lines]))
+                    degraded (get-in answer [:ok :degraded])]
+                {:ok (cond-> {:fen    (fen/emit position)
+                              :turn   (side (:turn position))
+                              :engine (get-in answer [:ok :engine])
+                              :best   (first (:san (first lines)))
+                              :lines  lines
+                              :note   "eval is from White's point of view; score and wdl (permille) are for the side to move"}
+                       degraded (assoc :degraded degraded))}))))))))
 
 (defn line
   "Check a line: play :moves from :fen and answer the moves in SAN and UCI,

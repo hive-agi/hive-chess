@@ -45,11 +45,25 @@
     (catch Exception _why-the-output-ended nil)
     (finally (.put queue {:uci/kind :eof}))))
 
+(defn- error-line?
+  "True for a line that is not UCI and begins with `error `: the form in which
+  Lc0 reports an exception of its backend on its UCI output."
+  [line]
+  (and (= :unknown (:uci/kind line))
+       (string? (:line line))
+       (.startsWith ^String (:line line) "error ")))
+
 (defn- await-kind
   "Take parsed lines until one of `kind` arrives. {:ok {:seen [...] :hit
-  line}}, {:error :chess/engine-died :seen [...]} at end of output, or
-  {:error :chess/engine-timeout :seen [...]} after timeout-ms. Both refusals
-  carry what was seen: an engine's last words explain its death."
+  line}}, {:error :chess/engine-died :seen [...]} at end of output,
+  {:error :chess/engine-error :seen [...]} when the engine reports an error
+  of its own, or {:error :chess/engine-timeout :seen [...]} after timeout-ms.
+  Every refusal carries what was seen: an engine's last words explain it.
+
+  The engine-error case exists because an engine can refuse a search and stay
+  alive: Lc0 answers a GPU out-of-memory with a line `error CUDA error: ...`
+  and then never sends bestmove. Waiting out the search budget for it would
+  turn a clear reason into a two-minute timeout."
   [state kind timeout-ms]
   (let [^LinkedBlockingQueue queue (:queue @state)
         deadline (+ (System/currentTimeMillis) timeout-ms)]
@@ -60,6 +74,8 @@
           (nil? line)                  {:error :chess/engine-timeout :waiting-for kind :seen seen}
           (= :eof (:uci/kind line))    {:error :chess/engine-died :waiting-for kind :seen seen}
           (= kind (:uci/kind line))    {:ok {:seen seen :hit line}}
+          (error-line? line)           {:error :chess/engine-error :waiting-for kind
+                                        :seen (conj seen line)}
           :else                        (recur (conj seen line)))))))
 
 (defn- release!
@@ -228,7 +244,8 @@
   "End the session and release the transport. A search in flight is stopped
   and allowed to answer first, so quit does not wait out the search budget;
   the analyse that held it still returns its bestmove. Whatever is already
-  gone is cleaned up anyway."
+  gone is cleaned up anyway. A session that had fallen back forgets it: the
+  next one tries the preferred options again."
   [state lock opts]
   (when (pos? (:busy @state 0))
     (stop-and-settle! state (:stop-timeout-ms opts)))
@@ -249,9 +266,63 @@
   (when-let [^Process process (:process @state)]
     (.destroyForcibly process))
   (swap! state #(-> %
-                    (dissoc :process :out :queue :declared :busy)
+                    (dissoc :process :out :queue :declared :busy
+                            :fallback? :fallback-because)
                     (assoc :session session/initial)))
   {:ok {:engine (:id @state) :phase :down}})
+
+(defn- attempt
+  "One analyse on the engine as it is configured now: the spec as given, or
+  with its :fallback options laid over it once the session has fallen back.
+  In fallback the node count is capped at the fallback's :max-nodes, because
+  the fallback is the slow way (a CPU backend) and an uncapped search would
+  outlive the search budget. The answer then says so under :degraded."
+  [state spec opts request]
+  (let [fallback  (when (:fallback? @state) (:fallback spec))
+        effective (cond-> spec fallback (update :options merge (:options fallback)))
+        cap       (:max-nodes fallback)
+        limit     (or (:limit request) (:limit opts))
+        request   (cond-> request
+                    (and cap (not (:movetime-ms limit)) (not (:depth limit)))
+                    (assoc :limit {:nodes (min cap (or (:nodes limit) cap))}))
+        started   (start state effective opts)]
+    (if (:error started)
+      started
+      (let [answer (analyse state effective opts request)]
+        (cond-> answer
+          (and fallback (:ok answer))
+          (assoc-in [:ok :degraded]
+                    {:options (:options fallback)
+                     :limit   (:limit request)
+                     :because (:fallback-because @state)}))))))
+
+(defn- analyse-with-recovery
+  "An analyse that survives an engine which failed under it. `failed!` has
+  already released the process, so a relaunch is legal.
+
+  With a :fallback in the spec, the first failure switches the session to it
+  for as long as the session lives (quit resets it, so the next session tries
+  the preferred options again). Without one, an engine that died is relaunched
+  once as it was. Whatever still fails is reported with what the engine said
+  both times."
+  [state spec opts request]
+  (let [answer (attempt state spec opts request)
+        broke? (contains? #{:chess/engine-died :chess/engine-error} (:error answer))
+        can-fall-back? (and (:fallback spec) (not (:fallback? @state)))]
+    (cond
+      (and broke? can-fall-back?)
+      (do (swap! state assoc :fallback? true
+                 :fallback-because (or (last (:engine-said answer)) (name (:error answer))))
+          (let [again (attempt state spec opts request)]
+            (cond-> again
+              (:error again) (assoc :retried true :first-failure (:engine-said answer)))))
+
+      (= :chess/engine-died (:error answer))
+      (let [again (attempt state spec opts request)]
+        (cond-> again
+          (:error again) (assoc :retried true :first-failure (:engine-said answer))))
+
+      :else answer)))
 
 (defrecord UciProcess [spec opts state lock]
   ports/IEngine
@@ -261,22 +332,7 @@
     (locking lock
       (swap! state update :busy (fnil inc 0))
       (try
-        (let [once (fn []
-                     (let [started (start state spec opts)]
-                       (if (:error started)
-                         started
-                         (analyse state spec opts request))))
-              answer (once)]
-          ;; An engine that died under the search (a GPU backend that threw,
-          ;; a killed process) was released by `failed!`, so the session is
-          ;; down and a relaunch is legal. One retry, then the death is
-          ;; reported with what the engine said both times.
-          (if (= :chess/engine-died (:error answer))
-            (let [again (once)]
-              (if (:error again)
-                (assoc again :retried true :first-death (:engine-said answer))
-                again))
-            answer))
+        (analyse-with-recovery state spec opts request)
         (finally (swap! state update :busy (fnil dec 1))))))
   (stop! [_]
     ;; Not under the lock: the point is to reach a search that holds it, and

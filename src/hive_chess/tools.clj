@@ -119,11 +119,17 @@
     (->int (:multipv p)) (assoc :multipv (->int (:multipv p)))))
 
 (defn- annotated-request
-  "The full request of annotate, and of show which is annotate plus a window."
+  "The full request of annotate, and of show which is annotate plus a window.
+
+   PGN tag names are strings (\"White\", \"Result\"). A host hands the headers
+   object with keyword keys, and a keyword printed into a tag pair comes out
+   as `[:White ...]` beside an untouched `[White \"?\"]`, so the names are made
+   strings here."
   [p]
   (cond-> (position-request p)
     (seq (:annotations p)) (assoc :annotations (mapv annotation (:annotations p)))
-    (:headers p) (assoc :headers (:headers p))
+    (:headers p) (assoc :headers (into {} (map (fn [[k v]] [(name k) (str v)]))
+                                       (:headers p)))
     (:comment p) (assoc :comment (:comment p))))
 
 ;; =============================================================================

@@ -25,11 +25,19 @@
 (def owner "hive.chess")
 
 (def default-config
-  "What holds when the host passes no config of its own. Lc0's batch is capped
-   because this engine usually runs beside the one Nibbler started on the same
-   GPU: at the default batch a second Lc0 fails with a CUDA out-of-memory on an
-   8 GB card and never answers."
-  {:engine-options {"lc0" {"BackendOptions" "max_batch=64"}}})
+  "What holds when the host passes no config of its own.
+
+   :engine-options caps Lc0's batch, because this engine usually runs beside
+   the one Nibbler started on the same GPU: at the default batch a second Lc0
+   fails with a CUDA out-of-memory on an 8 GB card.
+
+   :engine-fallback is what the engine falls back to when even that fails (the
+   card is full, or the CUDA backend throws): Lc0's CPU backend. It is some
+   hundred times slower, so the node count is capped; the answer of a search
+   that ran this way says so under `degraded`."
+  {:engine-options  {"lc0" {"BackendOptions" "max_batch=64"}}
+   :engine-fallback {"lc0" {:options   {"Backend" "eigen" "BackendOptions" ""}
+                            :max-nodes 100}}})
 
 ;; ---------------------------------------------------------------------------
 ;; Engines, created on demand
@@ -48,9 +56,11 @@
    engines file, because that is the file a user has to fix.
 
    The catalog entry is Nibbler's own; `:engine-options` of the addon config
-   ({engine-id {option value}}) is laid over its options. That is where a host
-   sharing one GPU between Nibbler's engine and this one caps the batch size,
-   without editing the list Nibbler owns.
+   ({engine-id {option value}}) is laid over its options, and
+   `:engine-fallback` ({engine-id {:options {...} :max-nodes n}}) becomes the
+   engine's fallback. That is where a host sharing one GPU between Nibbler's
+   engine and this one caps the batch size and names a CPU backend, without
+   editing the list Nibbler owns.
 
    Creation is under a lock on the engine table: a client that sends several
    calls at once must get ONE engine per id. Without it each call made its
@@ -75,12 +85,14 @@
                           "the engine list is empty")}
 
               :else
-              (let [key     (str (:id chosen))
-                    overlay (get (:engine-options settings) key)]
+              (let [key      (str (:id chosen))
+                    overlay  (get (:engine-options settings) key)
+                    fallback (get (:engine-fallback settings) key)]
                 (locking engines
                   (if-let [made (get @engines key)]
                     {:ok made}
-                    (let [made (process/engine (update chosen :options merge overlay))]
+                    (let [made (process/engine (cond-> (update chosen :options merge overlay)
+                                                 fallback (assoc :fallback fallback)))]
                       (swap! engines assoc key made)
                       {:ok made})))))))))))
 
