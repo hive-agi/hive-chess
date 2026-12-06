@@ -331,13 +331,30 @@
                              {:moves ["e4" "e5"]
                               :annotations [{:at 1 :mark "!" :comment "best"}]})]
     (is (= 1 (count @shown)) "the view was shown exactly one document")
-    (is (= {:pgn (get-in answer [:ok :pgn])} (first @shown))
+    (is (= (get-in answer [:ok :pgn]) (:pgn (first @shown)))
         "and it is the rendered PGN, whole")
+    (is (= {1 "! best"} (:comments (first @shown)))
+        "with the comments beside it by ply, the mark in front")
     (is (= "1. e4 $1 {best} 1... e5 *"
            (str/trim (last (str/split (:pgn (first @shown)) #"\n\n")))))
     (is (= :fake (:view (:ok answer))))
     (testing "the annotate answer comes back with it"
       (is (= "1. e4 e5" (get-in answer [:ok :moves]))))))
+
+(deftest show-hands-the-view-the-ply-and-the-spoken-comments
+  (let [shown (atom [])]
+    (service/show (recording-view shown)
+                  {:moves ["e4" "e5" "Nf3"] :at 2 :comment "hello"
+                   :annotations [{:at 2 :mark "?!" :comment "bad"
+                                  :variations [{:moves ["c5"] :comment "Sicilian"}]}]})
+    (is (= 2 (:at (first @shown))) "the ply the board stands on")
+    (is (= {0 "hello" 2 "?! bad\nInstead: c5 (Sicilian)"} (:comments (first @shown)))
+        "the game comment is ply 0, a variation is spelled out under its move"))
+  (testing "a game without comments carries none"
+    (let [shown (atom [])]
+      (service/show (recording-view shown) {:moves ["e4"]})
+      (is (not (contains? (first @shown) :comments)))
+      (is (not (contains? (first @shown) :at))))))
 
 (deftest show-never-calls-the-view-for-a-refused-request
   (let [shown (atom [])]

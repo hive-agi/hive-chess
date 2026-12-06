@@ -144,14 +144,23 @@
           {:error :chess/view-unwritable :out-dir out-dir
            :file (str file) :problem (ex-message io-failure)})))))
 
+(defn- load-args
+  "The arguments of the fork's load_pgn: the PGN, the ply to stand on (-1
+  leaves the board where Nibbler puts it) and, when there are comments, a JSON
+  object of ply to text for the fork's comment box."
+  [pgn at comments]
+  (cond-> [pgn (or at -1)]
+    (seq comments) (conj (json/write-str (into {} (map (fn [[ply text]] [(str ply) (str text)]))
+                                               comments)))))
+
 (defn- open-window
-  "Start the program on `file`. When the document names a ply and the program
-  is the fork, wait for its control socket and load the game there at that
-  ply. The game is loaded again over the socket, and not just moved to the
-  ply, because Nibbler reads the file of its command line asynchronously: a
-  bare goto would run before that load and be undone by it. A stock Nibbler
+  "Start the program on `file`. When the program is the fork, wait for its
+  control socket and load the game there, at the asked ply and with its
+  comments. The game is loaded again over the socket, and not just moved to
+  the ply, because Nibbler reads the file of its command line asynchronously:
+  a bare goto would run before that load and be undone by it. A stock Nibbler
   never opens the socket, and then the game stays where Nibbler put it."
-  [{:keys [command launch! control-socket window-wait-ms]} file pgn at]
+  [{:keys [command launch! control-socket window-wait-ms]} file pgn at comments]
   (let [argv    (conj (vec command) (str file))
         started (try
                   (launch! argv)
@@ -161,22 +170,26 @@
                      :problem (ex-message launch-failure)}))]
     (if (:error started)
       started
-      (let [placed? (and at control-socket
+      (let [placed? (and (or at (seq comments)) control-socket
                          (control/await-window control-socket window-wait-ms)
-                         (:ok (control/call! control-socket "load_pgn" [pgn at])))]
+                         (:ok (control/call! control-socket "load_pgn"
+                                             (load-args pgn at comments))))]
         {:ok (cond-> {:view :nibbler :file (str file) :window :opened}
                at (assoc :at at :placed (boolean placed?)))}))))
 
 (defn- show-pgn
-  "The body of show!: a document of {:pgn text :at ply} put on the board.
+  "The body of show!: a document of {:pgn text :at ply :comments {ply text}}
+  put on the board.
 
   The PGN is always written to a file, so there is a record of what was
   shown. Then the window that is already open takes it over the control
-  socket of the Nibbler fork (the board changes in place, at ply :at or at the
-  end of the game); when no window answers there, one is opened on the file."
+  socket of the Nibbler fork (the board changes in place, at ply :at, and the
+  fork shows the comment of the move on the board); when no window answers
+  there, one is opened on the file."
   [{:keys [out-dir stamp control-socket] :as opts} document]
-  (let [pgn (:pgn document)
-        at  (:at document)]
+  (let [pgn      (:pgn document)
+        at       (:at document)
+        comments (:comments document)]
     (cond
       (not (string? pgn))
       {:error :chess/no-document :document (vec (keys document))
@@ -193,11 +206,11 @@
           written
           (let [sent (when control-socket
                        (control/call! control-socket "load_pgn"
-                                      (if at [pgn at] [pgn])))]
+                                      (load-args pgn at comments)))]
             (if (:ok sent)
               {:ok (cond-> {:view :nibbler :file (str file) :window :updated}
                      at (assoc :at at :placed true))}
-              (open-window opts file pgn at))))))))
+              (open-window opts file pgn at comments))))))))
 
 (defrecord Nibbler [opts]
   ports/IEngineCatalog

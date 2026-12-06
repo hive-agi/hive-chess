@@ -207,18 +207,40 @@
                     :fen   (fen/emit position)
                     :moves (san/numbered start sans)}})))))))
 
+(defn- spoken-comments
+  "What a view that shows one comment at a time needs: {ply text}, ply 0 being
+  the game comment. A mark is put in front of its comment, and a variation is
+  spelled out under it, because such a view has no other place for either."
+  [request]
+  (let [of-move (fn [{:keys [mark comment variations]}]
+                  (let [lines (concat
+                               [(str/trim (str (when mark (str mark " ")) comment))]
+                               (for [{:keys [moves comment]} variations]
+                                 (str "Instead: " (str/join " " moves)
+                                      (when comment (str " (" comment ")")))))]
+                    (str/join "\n" (remove str/blank? lines))))]
+    (cond-> (into {}
+                  (for [annotation (:annotations request)
+                        :let [text (of-move annotation)]
+                        :when (and (:at annotation) (not (str/blank? text)))]
+                    [(:at annotation) text]))
+      (not (str/blank? (str (:comment request)))) (assoc 0 (:comment request)))))
+
 (defn show
   "Put an annotated game (the request of `annotate`) or a bare position in
   front of a human, in the view. :at names the ply the board should stand on
   (0 is the start, 1 is after White's first move); without it the view
-  decides."
+  decides. The comments also travel beside the PGN as {ply text}, for a view
+  that shows the comment of the move on the board."
   [view request]
   (let [annotated (annotate request)]
     (if (:error annotated)
       annotated
-      (let [at    (:at request)
-            shown (ports/show! view (cond-> {:pgn (get-in annotated [:ok :pgn])}
-                                      at (assoc :at at)))]
+      (let [at       (:at request)
+            comments (spoken-comments request)
+            shown    (ports/show! view (cond-> {:pgn (get-in annotated [:ok :pgn])}
+                                         at (assoc :at at)
+                                         (seq comments) (assoc :comments comments)))]
         (if (:error shown)
           shown
           {:ok (merge (:ok annotated) (:ok shown))})))))
