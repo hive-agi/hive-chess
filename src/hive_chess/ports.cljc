@@ -44,3 +44,22 @@
   (show! [this document]
     "Display a document: {:pgn string} (an annotated game tree) or
     {:fen string}. Ok value: a map describing what was opened."))
+
+(defprotocol IGameBase
+  "A study base of games a model can read: a dump imported once, then searched
+  by who played and what was played. The records themselves are plain data of
+  hive-chess.base. Implementations own the storage (a directory on the JVM);
+  the pure index, explore and find live in hive-chess.base and are called with
+  what the implementation loaded."
+  (import-games! [this request]
+    "Read a PGN file `{:path p}` or PGN text `{:pgn text}` and keep every new
+     game once. Ok value: {:imported n :duplicates n :failed n :total n}.")
+  (records [this]
+    "Ok value: every kept game record, plus the index of them as :index.")
+  (explore-position! [this request]
+    "What the base played from the position a request names (`:fen` and
+     `:moves`, as every position request does). Ok value: hive-chess.base/explore.")
+  (find-games! [this request]
+    "The games matching `query` (see hive-chess.base/find-games).")
+  (game-by-id [this id]
+    "Ok value: the record of the game `id`, or a :chess/no-game refusal."))
