@@ -39,7 +39,8 @@
 (def defaults
   "Where the view looks and what it runs when the caller says nothing.
   :launch! is absent on purpose: `nibbler` builds the default one, which
-  needs the control socket path."
+  needs the control socket path. The socket path is the fork's own default,
+  so a window the user started by hand is found and driven too."
   {:engines-file   (str (System/getProperty "user.home")
                         "/.config/Nibbler/engines.json")
    :command        ["nibbler"]
@@ -47,7 +48,7 @@
                         "/.local/share/hive-chess/pgn")
    :control-socket (str (or (System/getenv "XDG_RUNTIME_DIR")
                             (System/getProperty "java.io.tmpdir"))
-                        "/hive-chess-nibbler.sock")
+                        "/nibbler-control.sock")
    :window-wait-ms 15000})
 
 ;; ---------------------------------------------------------------------------
