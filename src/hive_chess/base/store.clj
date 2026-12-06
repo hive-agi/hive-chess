@@ -124,7 +124,10 @@
                             :problem (ex-message unwritable)}))]
           (if (:error importer) importer {:ok importer})))))
 
-  (records [_] {:ok {:records (loaded state) :index (:index @state)}})
+  (records [_]
+    ;; the records are loaded first: the index only exists once they are
+    (let [records (loaded state)]
+      {:ok {:records records :index (:index @state)}}))
 
   (explore-position! [_ {:keys [fen moves]}]
     (let [parsed (fen/parse (or fen :startpos))]
@@ -134,8 +137,11 @@
           (if (:error played)
             played
             (let [position (:position (:ok played))
-                  key      (base/position-key position)]
-              (base/explore (:index @state) (loaded state) key)))))))
+                  key      (base/position-key position)
+                  ;; loaded before the index is read: on a cold base the index
+                  ;; is built by this very call
+                  records  (loaded state)]
+              (base/explore (:index @state) records key)))))))
 
   (find-games! [_ query] (base/find-games (loaded state) query))
 
