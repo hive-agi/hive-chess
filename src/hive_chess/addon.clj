@@ -16,7 +16,9 @@
             [hive-chess.engine.process :as process]
             [hive-chess.ports :as ports]
             [hive-chess.tools :as tools]
-            [hive-chess.view.nibbler :as nibbler]))
+            [hive-chess.view.nibbler :as nibbler]
+            [clojure.edn :as edn]
+            [clojure.java.io :as io]))
 
 ;; Copyright (C) 2026 Pedro Gomes Branquinho (BuddhiLW) <pedrogbranquinho@gmail.com>
 ;;
@@ -196,9 +198,26 @@
                    :reason :chess/health-failed
                    :problem (ex-message why-the-health-failed)}}))))
 
+(defn- user-config
+  "The map in ~/.config/hive-chess/config.edn, or {} when there is none or it
+   does not read as a map. This is where what belongs to one machine lives:
+   the path of the Nibbler fork (:command), the engine to prefer. It must not
+   live in the manifest, which is the same for every host."
+  []
+  (let [file (io/file (System/getProperty "user.home") ".config" "hive-chess" "config.edn")]
+    (if (.isFile file)
+      (try
+        (let [read (edn/read-string (slurp file))]
+          (if (map? read) read {}))
+        (catch Exception why-the-config-was-unreadable
+          (if why-the-config-was-unreadable {} {})))
+      {})))
+
 (defn addon-ctor
   "Host entry point. `config` may carry :engines-file, :engine, :command,
-   :out-dir, :launch! and :engine-options; anything absent resolves to
-   Nibbler's own defaults and to `default-config`."
+   :out-dir, :launch!, :control-socket, :engine-options and :engine-fallback.
+   The order of precedence is the user's ~/.config/hive-chess/config.edn, then
+   `config` (the manifest), then `default-config`; anything still absent
+   resolves to Nibbler's own defaults."
   [config]
-  (->ChessAddon (atom {:ready? false}) (merge default-config config)))
+  (->ChessAddon (atom {:ready? false}) (merge default-config config (user-config))))

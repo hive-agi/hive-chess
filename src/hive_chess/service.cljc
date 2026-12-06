@@ -209,12 +209,16 @@
 
 (defn show
   "Put an annotated game (the request of `annotate`) or a bare position in
-  front of a human, in the view."
+  front of a human, in the view. :at names the ply the board should stand on
+  (0 is the start, 1 is after White's first move); without it the view
+  decides."
   [view request]
   (let [annotated (annotate request)]
     (if (:error annotated)
       annotated
-      (let [shown (ports/show! view {:pgn (get-in annotated [:ok :pgn])})]
+      (let [at    (:at request)
+            shown (ports/show! view (cond-> {:pgn (get-in annotated [:ok :pgn])}
+                                      at (assoc :at at)))]
         (if (:error shown)
           shown
           {:ok (merge (:ok annotated) (:ok shown))})))))

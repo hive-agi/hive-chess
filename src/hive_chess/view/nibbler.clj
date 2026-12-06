@@ -14,7 +14,8 @@
   (:require [clojure.data.json :as json]
             [clojure.java.io :as io]
             [clojure.string :as str]
-            [hive-chess.ports :as ports])
+            [hive-chess.ports :as ports]
+            [hive-chess.view.control :as control])
   (:import (java.io File IOException)
            (java.lang ProcessBuilder$Redirect)
            (java.util List)))
@@ -22,22 +23,32 @@
 (defn launch-detached!
   "The default launch!: start `argv` with its output discarded and do not
   wait for it. The child gets /dev/null as its input, so it never holds the
-  reader of the process that started it."
-  [argv]
-  (let [builder (ProcessBuilder. ^List (vec (map str argv)))]
-    (.redirectInput builder (ProcessBuilder$Redirect/from (io/file "/dev/null")))
-    (.redirectOutput builder ProcessBuilder$Redirect/DISCARD)
-    (.redirectError builder ProcessBuilder$Redirect/DISCARD)
-    {:ok {:pid (.pid (.start builder))}}))
+  reader of the process that started it. `env` (a map of name to value) is
+  added to the child's environment: that is how the Nibbler fork is told
+  where to open its control socket."
+  ([argv] (launch-detached! argv {}))
+  ([argv env]
+   (let [builder (ProcessBuilder. ^List (vec (map str argv)))]
+     (doseq [[k v] env]
+       (.put (.environment builder) (str k) (str v)))
+     (.redirectInput builder (ProcessBuilder$Redirect/from (io/file "/dev/null")))
+     (.redirectOutput builder ProcessBuilder$Redirect/DISCARD)
+     (.redirectError builder ProcessBuilder$Redirect/DISCARD)
+     {:ok {:pid (.pid (.start builder))}})))
 
 (def defaults
-  "Where the view looks and what it runs when the caller says nothing."
-  {:engines-file (str (System/getProperty "user.home")
-                      "/.config/Nibbler/engines.json")
-   :command      ["nibbler"]
-   :out-dir      (str (System/getProperty "user.home")
-                      "/.local/share/hive-chess/pgn")
-   :launch!      launch-detached!})
+  "Where the view looks and what it runs when the caller says nothing.
+  :launch! is absent on purpose: `nibbler` builds the default one, which
+  needs the control socket path."
+  {:engines-file   (str (System/getProperty "user.home")
+                        "/.config/Nibbler/engines.json")
+   :command        ["nibbler"]
+   :out-dir        (str (System/getProperty "user.home")
+                        "/.local/share/hive-chess/pgn")
+   :control-socket (str (or (System/getenv "XDG_RUNTIME_DIR")
+                            (System/getProperty "java.io.tmpdir"))
+                        "/hive-chess-nibbler.sock")
+   :window-wait-ms 15000})
 
 ;; ---------------------------------------------------------------------------
 ;; The engine catalog
@@ -133,10 +144,39 @@
           {:error :chess/view-unwritable :out-dir out-dir
            :file (str file) :problem (ex-message io-failure)})))))
 
+(defn- open-window
+  "Start the program on `file`. When the document names a ply and the program
+  is the fork, wait for its control socket and load the game there at that
+  ply. The game is loaded again over the socket, and not just moved to the
+  ply, because Nibbler reads the file of its command line asynchronously: a
+  bare goto would run before that load and be undone by it. A stock Nibbler
+  never opens the socket, and then the game stays where Nibbler put it."
+  [{:keys [command launch! control-socket window-wait-ms]} file pgn at]
+  (let [argv    (conj (vec command) (str file))
+        started (try
+                  (launch! argv)
+                  (catch Exception launch-failure
+                    {:error :chess/view-launch-failed :command argv
+                     :file (str file)
+                     :problem (ex-message launch-failure)}))]
+    (if (:error started)
+      started
+      (let [placed? (and at control-socket
+                         (control/await-window control-socket window-wait-ms)
+                         (:ok (control/call! control-socket "load_pgn" [pgn at])))]
+        {:ok (cond-> {:view :nibbler :file (str file) :window :opened}
+               at (assoc :at at :placed (boolean placed?)))}))))
+
 (defn- show-pgn
-  "The body of show!: a document of {:pgn text} written out and opened."
-  [{:keys [command out-dir launch! stamp]} document]
-  (let [pgn (:pgn document)]
+  "The body of show!: a document of {:pgn text :at ply} put on the board.
+
+  The PGN is always written to a file, so there is a record of what was
+  shown. Then the window that is already open takes it over the control
+  socket of the Nibbler fork (the board changes in place, at ply :at or at the
+  end of the game); when no window answers there, one is opened on the file."
+  [{:keys [out-dir stamp control-socket] :as opts} document]
+  (let [pgn (:pgn document)
+        at  (:at document)]
     (cond
       (not (string? pgn))
       {:error :chess/no-document :document (vec (keys document))
@@ -148,19 +188,16 @@
 
       :else
       (let [file    (pgn-file stamp out-dir)
-            argv    (conj (vec command) (str file))
             written (write-pgn out-dir file pgn)]
         (if (:error written)
           written
-          (let [started (try
-                          (launch! argv)
-                          (catch Exception launch-failure
-                            {:error :chess/view-launch-failed :command argv
-                             :file (str file)
-                             :problem (ex-message launch-failure)}))]
-            (if (:error started)
-              started
-              {:ok {:view :nibbler :file (str file)}})))))))
+          (let [sent (when control-socket
+                       (control/call! control-socket "load_pgn"
+                                      (if at [pgn at] [pgn])))]
+            (if (:ok sent)
+              {:ok (cond-> {:view :nibbler :file (str file) :window :updated}
+                     at (assoc :at at :placed true))}
+              (open-window opts file pgn at))))))))
 
 (defrecord Nibbler [opts]
   ports/IEngineCatalog
@@ -171,11 +208,26 @@
 
 (defn nibbler
   "Nibbler behind both ports. opts, all optional:
-    :engines-file  the JSON engine list to read (default ~/.config/Nibbler/engines.json)
-    :command       the argv prefix of the program (default [\"nibbler\"])
-    :out-dir       where PGNs are written (default ~/.local/share/hive-chess/pgn)
-    :launch!       a function of one argv, called with `:command` plus the file
+    :engines-file    the JSON engine list to read (default ~/.config/Nibbler/engines.json)
+    :command         the argv prefix of the program (default [\"nibbler\"])
+    :out-dir         where PGNs are written (default ~/.local/share/hive-chess/pgn)
+    :control-socket  where the Nibbler fork listens (default
+                     $XDG_RUNTIME_DIR/hive-chess-nibbler.sock); nil turns the
+                     live board off and every show opens a window
+    :window-wait-ms  how long a show waits for a window it just opened
+    :launch!         a function of one argv, called with `:command` plus the
+                     file; the default starts it detached and tells it the
+                     control socket through NIBBLER_CONTROL_SOCKET
+  A caller that brings its own :launch! owns the window, so it gets no control
+  socket unless it names one: a test double must never reach a real window.
   The catalog is read on every call, so an engine added in Nibbler is seen
   without a restart. Nothing is launched until show!."
   ([] (nibbler {}))
-  ([opts] (->Nibbler (merge defaults {:stamp (atom 0)} opts))))
+  ([opts]
+   (let [base   (cond-> defaults (:launch! opts) (dissoc :control-socket))
+         merged (merge base {:stamp (atom 0)} opts)
+         socket (:control-socket merged)
+         env    (if socket {"NIBBLER_CONTROL_SOCKET" socket} {})]
+     (->Nibbler (cond-> merged
+                  (not (:launch! merged))
+                  (assoc :launch! (fn [argv] (launch-detached! argv env))))))))

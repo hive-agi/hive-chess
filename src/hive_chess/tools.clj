@@ -119,7 +119,8 @@
     (->int (:multipv p)) (assoc :multipv (->int (:multipv p)))))
 
 (defn- annotated-request
-  "The full request of annotate, and of show which is annotate plus a window.
+  "The full request of annotate, and of show which is annotate plus a window
+   and the ply (`at`) the board should stand on.
 
    PGN tag names are strings (\"White\", \"Result\"). A host hands the headers
    object with keyword keys, and a keyword printed into a tag pair comes out
@@ -130,7 +131,8 @@
     (seq (:annotations p)) (assoc :annotations (mapv annotation (:annotations p)))
     (:headers p) (assoc :headers (into {} (map (fn [[k v]] [(name k) (str v)]))
                                        (:headers p)))
-    (:comment p) (assoc :comment (:comment p))))
+    (:comment p) (assoc :comment (:comment p))
+    (->int (:at p)) (assoc :at (->int (:at p)))))
 
 ;; =============================================================================
 ;; Dispatch
@@ -200,8 +202,10 @@
         "before you judge it and never invent an evaluation. Commands: analyse (engine "
         "lines with eval, best first), position (FEN, diagram, legal moves, result), line "
         "(check moves and see where they lead), annotate (marks, comments and variations "
-        "as PGN), show (open the annotated game in Nibbler), engines (list engines). Name "
-        "the position with fen and moves; moves are SAN or UCI. A refusal names the "
+        "as PGN), show (put the annotated game on the user's Nibbler board; the open "
+        "window changes in place, and `at` picks the ply it stands on, so call show again "
+        "with another `at` to walk the user through the game), engines (list engines). "
+        "Name the position with fen and moves; moves are SAN or UCI. A refusal names the "
         "problem and the legal moves.")
    :inputSchema {:type "object"
                  :additionalProperties false
@@ -222,11 +226,13 @@
                            :description "Search limit: plies."}
                   "engine" {:type "string"
                             :description "Engine id. Default: the configured engine."}
+                  "at" {:type "integer" :minimum 0
+                        :description "show: the ply the board stands on. 0 is the start, 1 is after White's first move. Default: the end."}
                   "annotations" {:type "array"
                                  :items {:type "object"
                                          :properties
                                          {"at" {:type "integer" :minimum 1
-                                                :description "Which mainline move, counted from 1."}
+                                                :description "Which mainline move, counted in plies from 1 (White's first move is 1, Black's first is 2)."}
                                           "mark" {:type "string" :enum ["!" "?" "!!" "??" "!?" "?!"]
                                                   :description "NAG mark."}
                                           "comment" {:type "string"}
@@ -243,6 +249,7 @@
                   "comment" {:type "string"
                              :description "A game comment, before the first move."}}
                  :required ["command"]}
-   :annotations {:readOnlyHint true :destructiveHint false
+   ;; Not read-only: show writes a PGN file and changes or opens a window.
+   :annotations {:readOnlyHint false :destructiveHint false
                  :idempotentHint true :openWorldHint true}
    :handler (fn [params] (handler ctx params))})
