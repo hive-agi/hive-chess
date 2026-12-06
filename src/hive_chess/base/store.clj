@@ -39,14 +39,19 @@
 
 (defn- game-file [dir id] (io/file (games-dir dir) (str id ".pgn")))
 
+(defn- stem
+  "`file`'s name without its extension: the id the game was filed under."
+  [file]
+  (let [name (.getName file)]
+    (subs name 0 (- (count name) (count ".pgn")))))
+
 (defn- rebuild!
   "Load every game file into `state` and index the records."
   [state dir]
   (let [files (sort (filter #(str/ends-with? (.getName %) ".pgn")
                             (or (.listFiles (games-dir dir)) [])))
         found (reduce (fn [records file]
-                        (let [read (base/game-record (.getName file) (str file)
-                                                     (slurp file))]
+                        (let [read (base/game-record (stem file) (str file) (slurp file))]
                           (if (:error read) records (conj records (:ok read)))))
                       []
                       files)]

@@ -13,6 +13,7 @@
    them and kept per id until shutdown. The same holds for the view: Nibbler
    is only started by a show."
   (:require [hive-addon.protocol :as addon]
+            [hive-chess.base.store :as store]
             [hive-chess.engine.process :as process]
             [hive-chess.ports :as ports]
             [hive-chess.tools :as tools]
@@ -147,9 +148,11 @@
               ;; Nibbler is both ports: the engine list it already keeps is the
               ;; catalog, and the window it opens is the view.
               view     (nibbler/nibbler opts)
+              base     (store/store (or (:base-dir settings) (store/default-dir)))
               ctx      {:engine-for (fn [id] (ensure-engine state id))
                         :view view
-                        :catalog view}]
+                        :catalog view
+                        :base base}]
           ;; Nothing is launched here. The engine atom starts empty on purpose:
           ;; an engine exists once something asks for it.
           (reset! state {:ready?   true
@@ -215,7 +218,8 @@
 
 (defn addon-ctor
   "Host entry point. `config` may carry :engines-file, :engine, :command,
-   :out-dir, :launch!, :control-socket, :engine-options and :engine-fallback.
+   :out-dir, :launch!, :control-socket, :engine-options, :engine-fallback and
+   :base-dir (where the game base is kept; default ~/.local/share/hive-chess/base).
    The order of precedence is the user's ~/.config/hive-chess/config.edn, then
    `config` (the manifest), then `default-config`; anything still absent
    resolves to Nibbler's own defaults."

@@ -12,16 +12,38 @@
             [hive-chess.ports :as ports]
             [hive-chess.san :as san]))
 
+(declare named-request)
+
 (defn- reach
-  "The position a request names: {:ok {:start :position :uci :san :fen}}."
-  [{:keys [fen moves]}]
-  (let [parsed (fen/parse (or fen :startpos))]
-    (if (:error parsed)
-      parsed
-      (let [played (san/line (:ok parsed) (or moves []))]
-        (if (:error played)
-          played
-          {:ok (assoc (:ok played) :start (:ok parsed))})))))
+  "The position a request names: {:ok {:start :position :uci :san :fen}}, or
+  the refusal of its game id, its FEN or one of its moves."
+  [request]
+  (let [named (named-request request)]
+    (if (:error named)
+      named
+      (let [{:keys [fen moves]} (:ok named)
+            parsed (fen/parse (or fen :startpos))]
+        (if (:error parsed)
+          parsed
+          (let [played (san/line (:ok parsed) (or moves []))]
+            (if (:error played)
+              played
+              {:ok (assoc (:ok played) :start (:ok parsed))})))))))
+
+(defn- named-request
+  "The request with `:game` replaced by that game of the request's `:base`:
+  its start and its mainline, and `:base` dropped from what the rest reads.
+  Answers {:ok request} unchanged when no game is named, or the refusal of the
+  unknown id."
+  [{:keys [base game] :as request}]
+  (if (and base game)
+    (let [found (ports/game-by-id base game)]
+      (if (:error found)
+        found
+        (let [{:keys [start sans]} (:ok found)
+              played (cond-> (dissoc request :base) true (assoc :moves (vec sans)))]
+          {:ok (cond-> played start (assoc :fen start))})))
+    {:ok (dissoc request :base)}))
 
 (defn- side [turn] (if (= :w turn) "white" "black"))
 
@@ -249,3 +271,31 @@
   "The engines the catalog knows."
   [catalog]
   (ports/engine-specs catalog))
+
+(defn import-games
+  "Import a PGN dump into `base`: the file at :path, or the text :pgn. Every
+  new game is kept once and a game that does not read as legal is skipped and
+  counted. Answers the counts."
+  [base request]
+  (ports/import-games! base (select-keys request [:path :pgn])))
+
+(defn find-games
+  "The games of `base` matching the request: :player (either side), :white,
+  :black, :event, :result, :year, :opening-sans, and :moves as the first moves
+  of the game (SAN or UCI, read from the start). At most 50 summaries."
+  [base {:keys [moves] :as request}]
+  (let [opening (when (seq moves)
+                  (san/line (:ok (fen/parse fen/startpos)) moves))]
+    (if (and opening (:error opening))
+      opening
+      (ports/find-games! base (cond-> (select-keys request
+                                                   [:player :white :black :event
+                                                    :result :year :opening-sans])
+                               moves (assoc :opening-sans (get-in opening [:ok :san])))))))
+
+(defn explore
+  "What `base` played from the position the request names, most played first,
+  with the counts, the score and a few of the games. The position is named
+  like every other: :fen and :moves."
+  [base request]
+  (ports/explore-position! base (select-keys request [:fen :moves])))

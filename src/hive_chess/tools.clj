@@ -20,7 +20,7 @@
 
 (def commands
   "Every command this tool accepts, in the order they are offered."
-  ["analyse" "position" "line" "annotate" "show" "engines"])
+  ["analyse" "position" "line" "annotate" "show" "engines" "import" "games" "explore"])
 
 ;; =============================================================================
 ;; Rendering
@@ -103,11 +103,28 @@
       (seq (:variations m)) (assoc :variations (variations (:variations m))))))
 
 (defn- position-request
-  "The part of a request that names a position, shared by every command."
+  "The part of a request that names a position, shared by every command. A
+   `game` names the position instead: that game's mainline."
   [p]
   (cond-> {}
     (:fen p) (assoc :fen (:fen p))
-    (:moves p) (assoc :moves (vec (:moves p)))))
+    (:moves p) (assoc :moves (vec (:moves p)))
+    (:game p) (assoc :game (:game p))))
+
+(defn- base-request
+  "A request for the game base: the position (or the game id) plus the search
+   filters of games and explore."
+  [p]
+  (cond-> (position-request p)
+    (:path p) (assoc :path (:path p))
+    (:pgn p) (assoc :pgn (:pgn p))
+    (:player p) (assoc :player (:player p))
+    (:white p) (assoc :white (:white p))
+    (:black p) (assoc :black (:black p))
+    (:event p) (assoc :event (:event p))
+    (:result p) (assoc :result (:result p))
+    (:year p) (assoc :year (->int (:year p)))
+    (seq (:opening-sans p)) (assoc :opening-sans (vec (:opening-sans p)))))
 
 (defn- limit-request
   "The search limit, one of nodes, movetime-ms or depth."
@@ -120,7 +137,7 @@
 
 (defn- annotated-request
   "The full request of annotate, and of show which is annotate plus a window
-   and the ply (`at`) the board should stand on.
+   and the ply (`at`) the board should stand on. A `game` names the moves.
 
    PGN tag names are strings (\"White\", \"Result\"). A host hands the headers
    object with keyword keys, and a keyword printed into a tag pair comes out
@@ -153,23 +170,44 @@
       (failure looked-up)
       (f (:ok looked-up)))))
 
+(defn- based
+  "A request with the ctx's base under :base, which is how the service reads a
+   `game` id. Without a base the key is absent and a `game` is ignored."
+  [ctx request]
+  (cond-> request (:base ctx) (assoc :base (:base ctx))))
+
+(defn- with-base
+  "Run `f` on the ctx's base, or answer that there is none."
+  [ctx f]
+  (if-let [base (:base ctx)]
+    (f base)
+    (failure {:error :chess/no-base
+              :problem "the addon was mounted without a game base"})))
+
 (defn- run-command
   [ctx command p]
   (case command
-    "position" (render (service/position (position-request p)))
+    "position" (render (service/position (based ctx (position-request p))))
 
-    "line" (render (service/line (position-request p)))
+    "line" (render (service/line (based ctx (position-request p))))
 
-    "annotate" (render (service/annotate (annotated-request p)))
+    "annotate" (render (service/annotate (based ctx (annotated-request p))))
 
-    "show" (render (service/show (:view ctx) (annotated-request p)))
+    "show" (render (service/show (:view ctx) (based ctx (annotated-request p))))
 
     "engines" (render (service/engines (:catalog ctx)))
 
+    "import" (with-base ctx #(render (service/import-games % (base-request p))))
+
+    "games" (with-base ctx #(render (service/find-games % (base-request p))))
+
+    "explore" (with-base ctx #(render (service/explore % (base-request p))))
+
     "analyse" (with-engine ctx (:engine p)
                 (fn [engine]
-                  (render (service/analyse engine (merge (position-request p)
-                                                         (limit-request p))))))
+                  (render (service/analyse engine
+                                           (based ctx (merge (position-request p)
+                                                             (limit-request p)))))))
 
     (unknown-command command)))
 
@@ -204,7 +242,10 @@
         "(check moves and see where they lead), annotate (marks, comments and variations "
         "as PGN), show (put the annotated game on the user's Nibbler board; the open "
         "window changes in place, and `at` picks the ply it stands on, so call show again "
-        "with another `at` to walk the user through the game), engines (list engines). "
+        "with another `at` to walk the user through the game), engines (list engines), "
+        "import (keep a PGN dump in the game base), games (find games of the base by "
+        "player, event, result, year or opening), explore (what the base played from a "
+        "position, with counts and scores). A `game` id stands in for `moves`. "
         "Name the position with fen and moves; moves are SAN or UCI. A refusal names the "
         "problem and the legal moves.")
    :inputSchema {:type "object"
@@ -247,7 +288,27 @@
                   "headers" {:type "object"
                              :description "PGN tag pairs, e.g. White, Black, Event."}
                   "comment" {:type "string"
-                             :description "A game comment, before the first move."}}
+                             :description "A game comment, before the first move."}
+                  "game" {:type "string"
+                          :description "A game id of the base, played as the moves of show, line, annotate and analyse; at still picks the ply. Its start position and mainline are used; any moves given are played on from there."}
+                  "path" {:type "string"
+                          :description "import: the PGN file to read."}
+                  "pgn" {:type "string"
+                         :description "import: PGN text, instead of path."}
+                  "player" {:type "string"
+                            :description "games: a player name, as White or as Black, matched as a case-insensitive substring."}
+                  "white" {:type "string"
+                           :description "games: the White player's name, a case-insensitive substring."}
+                  "black" {:type "string"
+                           :description "games: the Black player's name, a case-insensitive substring."}
+                  "event" {:type "string"
+                           :description "games: an event name, a case-insensitive substring."}
+                  "result" {:type "string" :enum ["1-0" "0-1" "1/2-1/2" "*"]
+                            :description "games: the exact result."}
+                  "year" {:type "integer"
+                          :description "games: the year of the game's date."}
+                  "opening-sans" {:type "array" :items {:type "string"}
+                                  :description "games: the first moves of the game, in SAN. `moves` also sets them, read as SAN or UCI."}}
                  :required ["command"]}
    ;; Not read-only: show writes a PGN file and changes or opens a window.
    :annotations {:readOnlyHint false :destructiveHint false

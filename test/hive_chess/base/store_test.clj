@@ -84,6 +84,7 @@
     (let [id     (:id (first (:games (:ok (ports/find-games! base {:white "lovelace"})))))
           record (:ok (ports/game-by-id base id))]
       (is (= 14 (:plies record)))
+      (is (= id (:id record)) "and its id is the file's stem, without .pgn")
       (is (= "Ada Lovelace" (get-in record [:headers "White"])))
       (testing "and its PGN comes back whole"
         (is (clojure.string/includes? (:pgn record) "1. e4 e5"))))))
