@@ -42,7 +42,7 @@
     (view-id [_] :fake)
     (show! [_ document] (swap! seen conj document) {:ok {:view :fake}})))
 
-(defn- chunk [session text]
+(defn- said-chunk [session text]
   {:sessionId session
    :update {:sessionUpdate "agent_message_chunk" :content {:type "text" :text text}}})
 
@@ -63,7 +63,7 @@
         (let [said (turn req)]
           (if (errors/error? said)
             said
-            (do (doseq [text said] (emit! (chunk (:sessionId req) text)))
+            (do (doseq [text said] (emit! (said-chunk (:sessionId req) text)))
                 {:stopReason "end_turn"}))))
       (cancel [_ _] nil))))
 

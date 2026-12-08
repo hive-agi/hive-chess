@@ -207,9 +207,8 @@
   fork shows the comment of the move on the board); when no window answers
   there, one is opened on the file."
   [{:keys [out-dir stamp control-socket] :as opts} document]
-  (let [pgn      (:pgn document)
-        at       (:at document)
-        comments (:comments document)]
+  (let [pgn (:pgn document)
+        at  (:at document)]
     (cond
       (not (string? pgn))
       {:error :chess/no-document :document (vec (keys document))

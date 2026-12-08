@@ -14,6 +14,7 @@
    is only started by a show."
   (:require [hive-addon.protocol :as addon]
             [hive-chess.base.store :as store]
+            [hive-chess.chat.ling :as ling]
             [hive-chess.engine.process :as process]
             [hive-chess.ports :as ports]
             [hive-chess.study.store :as study-store]
@@ -158,14 +159,27 @@
               ;; study talks to is the host's to give (:agent, any value
               ;; behind the ACP ports of propolis); without one, `session
               ;; do=ask` says so and every other verb works.
-              studies  (study-store/store (or (:studies-dir settings)
-                                              (study-store/default-dir)))
+              studies-dir (or (:studies-dir settings) (study-store/default-dir))
+              studies  (study-store/store studies-dir)
+              ;; On hive-mcp the agent is a ling, unless the config gives
+              ;; another (:agent) or turns it off (:ling-agent false). Where
+              ;; the host is absent there is none.
+              agent    (or (:agent settings)
+                           (when (and (not (false? (:ling-agent settings)))
+                                      (ling/available?))
+                             (ling/ling-agent
+                              (cond-> {:dir studies-dir}
+                                (:agent-cwd settings)     (assoc :cwd (:agent-cwd settings))
+                                (:agent-model settings)   (assoc :model (:agent-model settings))
+                                (:agent-tier settings)    (assoc :tier (:agent-tier settings))
+                                (:agent-presets settings) (assoc :presets (:agent-presets settings))
+                                (:agent-turns settings)   (assoc :turns (:agent-turns settings))))))
               ctx      (cond-> {:engine-for (fn [id] (ensure-engine state id))
                                 :view view
                                 :catalog view
                                 :base base
                                 :studies studies}
-                         (:agent settings) (assoc :agent (:agent settings)))
+                         agent (assoc :agent agent))
               ;; The window's chat box and its threats tick are heard on a
               ;; real window only: a host that brings its own :launch! has no
               ;; control socket, and :board-events false turns the listener

@@ -97,6 +97,66 @@ Mounted as the `hive.chess` addon with one tool, `chess`:
 | `study` | the games that show a `theme`, each with the ply to put on the board |
 | `survey` | what a set of games has in common against the whole base |
 
+| `session` | a study: a long-lived session on one game, with branches, notes, arrows and a talk with an agent |
+
+### A study: a session on one game that lasts
+
+`session do=open` starts a study of a game (`fen` and `moves`, a base `game`,
+or `pgn` with its variations) and answers its id. A study is a file under
+`~/.local/share/hive-chess/studies`, so it outlives the process. Its verbs
+work the game where the study stands (`hive-chess.game`, `hive-chess.study`):
+
+| `do` | does |
+|---|---|
+| `state` | the line, the position, the note on the move, where the tree goes on |
+| `goto`, `back`, `forward` | stand on another move: `ply` for the mainline, `place` for any move of the tree |
+| `play` | play `moves` from there; a move the game does not hold opens a branch |
+| `branch` | add a line beside mainline move `at`, with a `comment`, without moving |
+| `prune` | remove the branch the study stands in |
+| `note` | write on the move: `comment`, `mark`, `arrows` (`from`, `to`, `color`) |
+| `threats` | what each side threatens there; `draw` puts the arrows on the move |
+| `explain` | comment every mainline move; `draw` adds the arrows of its threats |
+| `analyse` | the engine, where the study stands |
+| `pgn` | the study as PGN: branches as variations, arrows as `[%cal ...]` |
+| `show` | put it on the board, which then follows every change |
+| `ask` | put `text` to the agent wired to the host |
+
+A line an explanation plays out is a branch of the game, so the reader steps
+through it on the board instead of reading it in a comment.
+
+### The agent-loop seam
+
+hive-chess runs no language model. The agent a study talks to is whatever the
+host injects, and the contract is the ACP v1 ports of
+[propolis](https://github.com/hive-agi/propolis): an agent is a value that
+satisfies `IAcpSessions` (`new-session`) and `IAcpPrompter` (`prompt`), and
+hive-chess is its client (`hive-chess.chat`). A study holds one agent session
+for as long as it lives; a question is one prompt, carrying where the study
+stands; what the agent says comes back as `agent_message_chunk` updates. The
+agent works the game through the study's verbs, which are one table offered
+twice: as the `session` command, and as an MCP tool catalog behind the
+propolis ports (`hive-chess.study/tools`).
+
+On hive-mcp the agent is a ling (`hive-chess.chat.ling`): one headless ling
+per turn, each resuming the chat-point run of the turn before, so the ling
+remembers the talk. The host's tools are resolved softly, so the addon loads
+without a host and `ask` then answers `chess/no-agent`. The ling reaches the
+study through the host's `chess` tool, so the hive.chess addon must be mounted
+there. Config: `:agent` (another agent), `:ling-agent false` (none),
+`:agent-model`, `:agent-tier`, `:agent-presets`, `:agent-turns`.
+
+### The board
+
+The Nibbler fork (branch `chat-arrows`) shows a study: the note of the move on
+the board for any line of the tree, arrows, and a chat box. A question typed
+there is an event on the control socket (`hive-chess.view.control/listen!`);
+`hive-chess.view.events` puts it to the agent about the study on the board,
+standing where the window stands, writes the answer into the comment box
+while it arrives and shows the study again when the turn ends. With the
+`threats` tick on, every position shown gets the arrows of its threats: green
+for what the side to move can play, red for what the other side threatens,
+yellow for a pin. `:board-events false` turns the listener off.
+
 ### A comment and the threats on every move
 
 `explain` comments a whole line, and `show` with `explain: true` puts those
