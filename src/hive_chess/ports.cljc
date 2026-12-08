@@ -45,6 +45,20 @@
     "Display a document: {:pgn string} (an annotated game tree) or
     {:fen string}. Ok value: a map describing what was opened."))
 
+(defprotocol IStudies
+  "Where studies live between calls: a study is a long-lived session on one
+  game (hive-chess.study), plain data an implementation keeps as it is. A
+  study outlives the process that opened it."
+  (keep-study! [this study]
+    "Keep `study` under its :id, replacing what was kept there. Ok value: the
+     study.")
+  (study-of [this id]
+    "Ok value: the study `id`, or a :chess/no-study refusal.")
+  (study-list [this]
+    "Ok value: a vector of {:id :title :plies :updated}, newest first.")
+  (drop-study! [this id]
+    "Forget the study `id`. Ok value: {:id id}; idempotent."))
+
 (defprotocol IGameBase
   "A study base of games a model can read: a dump imported once, then searched
   by who played and what was played. The records themselves are plain data of

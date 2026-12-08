@@ -59,6 +59,26 @@
           {:ok (cond-> played start (assoc :fen start))})))
     {:ok (dissoc request :base)}))
 
+(defn study-spec
+  "What a study is opened on (the spec of hive-chess.game/open), from a
+  request that names a game: `:pgn` text, read with its variations, comments
+  and marks; or a position like every other request (`:fen` and `:moves`, or
+  a `:game` of the base, which brings its tags). {:ok spec}, or the refusal."
+  [request]
+  (if (:pgn request)
+    (let [parsed (pgn/parse (:pgn request))]
+      (if (:error parsed)
+        parsed
+        (let [{:keys [tree headers]} (:ok parsed)]
+          {:ok (cond-> {:tree tree :headers headers}
+                 (get headers "FEN") (assoc :fen (get headers "FEN")))})))
+    (let [reached (reach request)]
+      (if (:error reached)
+        reached
+        (let [{:keys [start san headers]} (:ok reached)]
+          {:ok (cond-> {:fen (fen/emit start) :moves san}
+                 headers (assoc :headers headers))})))))
+
 (defn- side [turn] (if (= :w turn) "white" "black"))
 
 (defn eval-text

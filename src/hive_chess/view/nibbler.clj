@@ -154,6 +154,23 @@
     (seq comments) (conj (json/write-str (into {} (map (fn [[ply text]] [(str ply) (str text)]))
                                                comments)))))
 
+(defn- study-args
+  "The arguments of load_pgn for a document that carries what a study adds:
+  :notes ({place {:text :arrows}}, for any move of the tree, branches
+  included), :cursor (the place to stand on) and :say (text for the comment
+  box once the game is loaded). They travel as one JSON object in a fourth
+  argument, after the comments (an empty object when there are none); a fork
+  that knows only three arguments drops it and shows the mainline as before.
+  Without any of the three this is `load-args`."
+  [{:keys [pgn at comments notes cursor say]}]
+  (if (or (seq notes) cursor say)
+    (conj (if (seq comments) (load-args pgn at comments) [pgn (or at -1) "{}"])
+          (json/write-str (cond-> {}
+                            (seq notes) (assoc :notes notes)
+                            cursor      (assoc :cursor cursor)
+                            say         (assoc :say (str say)))))
+    (load-args pgn at comments)))
+
 (defn- open-window
   "Start the program on `file`. When the program is the fork, wait for its
   control socket and load the game there, at the asked ply and with its
@@ -161,7 +178,7 @@
   the ply, because Nibbler reads the file of its command line asynchronously:
   a bare goto would run before that load and be undone by it. A stock Nibbler
   never opens the socket, and then the game stays where Nibbler put it."
-  [{:keys [command launch! control-socket window-wait-ms]} file pgn at comments]
+  [{:keys [command launch! control-socket window-wait-ms]} file {:keys [at] :as document}]
   (let [argv    (conj (vec command) (str file))
         started (try
                   (launch! argv)
@@ -171,10 +188,12 @@
                      :problem (ex-message launch-failure)}))]
     (if (:error started)
       started
-      (let [placed? (and (or at (seq comments)) control-socket
+      (let [placed? (and (or at (some seq (map document [:comments :notes]))
+                             (:cursor document) (:say document))
+                         control-socket
                          (control/await-window control-socket window-wait-ms)
                          (:ok (control/call! control-socket "load_pgn"
-                                             (load-args pgn at comments))))]
+                                             (study-args document))))]
         {:ok (cond-> {:view :nibbler :file (str file) :window :opened}
                at (assoc :at at :placed (boolean placed?)))}))))
 
@@ -206,12 +225,11 @@
         (if (:error written)
           written
           (let [sent (when control-socket
-                       (control/call! control-socket "load_pgn"
-                                      (load-args pgn at comments)))]
+                       (control/call! control-socket "load_pgn" (study-args document)))]
             (if (:ok sent)
               {:ok (cond-> {:view :nibbler :file (str file) :window :updated}
                      at (assoc :at at :placed true))}
-              (open-window opts file pgn at comments))))))))
+              (open-window opts file document))))))))
 
 (defrecord Nibbler [opts]
   ports/IEngineCatalog

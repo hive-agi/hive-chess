@@ -18,6 +18,12 @@
   ;; Result monad, rescue/guard. Portable (.cljc), so the core may use it.
   io.github.hive-agi/hive-dsl   {:mvn/version "0.7.2"}
 
+  ;; The agent-loop seam. A study talks to whatever agent the host injects
+  ;; through the ACP ports of propolis (new-session, prompt), and offers its
+  ;; own verbs as an MCP tool catalog. Protocols and tables only (clojure +
+  ;; malli), so the portable core may use it.
+  io.github.hive-agi/propolis   {:mvn/version "0.1.3"}
+
   ;; The engine session steps the :chess/engine machine of the generated
   ;; DomainSpec through hive-domain.transition.
   io.github.hive-agi/hive-domain {:mvn/version "0.3.2"}}

@@ -16,7 +16,10 @@
             [hive-chess.base.store :as store]
             [hive-chess.engine.process :as process]
             [hive-chess.ports :as ports]
+            [hive-chess.study.store :as study-store]
             [hive-chess.tools :as tools]
+            [hive-chess.view.control :as control]
+            [hive-chess.view.events :as events]
             [hive-chess.view.nibbler :as nibbler]
             [clojure.edn :as edn]
             [clojure.java.io :as io]))
@@ -144,15 +147,38 @@
                          (:engines-file settings) (assoc :engines-file (:engines-file settings))
                          (:command settings) (assoc :command (:command settings))
                          (:out-dir settings) (assoc :out-dir (:out-dir settings))
-                         (:launch! settings) (assoc :launch! (:launch! settings)))
+                         (:launch! settings) (assoc :launch! (:launch! settings))
+                         (contains? settings :control-socket)
+                         (assoc :control-socket (:control-socket settings)))
               ;; Nibbler is both ports: the engine list it already keeps is the
               ;; catalog, and the window it opens is the view.
               view     (nibbler/nibbler opts)
               base     (store/store (or (:base-dir settings) (store/default-dir)))
-              ctx      {:engine-for (fn [id] (ensure-engine state id))
-                        :view view
-                        :catalog view
-                        :base base}]
+              ;; Studies outlive the process: they are files. The agent a
+              ;; study talks to is the host's to give (:agent, any value
+              ;; behind the ACP ports of propolis); without one, `session
+              ;; do=ask` says so and every other verb works.
+              studies  (study-store/store (or (:studies-dir settings)
+                                              (study-store/default-dir)))
+              ctx      (cond-> {:engine-for (fn [id] (ensure-engine state id))
+                                :view view
+                                :catalog view
+                                :base base
+                                :studies studies}
+                         (:agent settings) (assoc :agent (:agent settings)))
+              ;; The window's chat box and its threats tick are heard on a
+              ;; real window only: a host that brings its own :launch! has no
+              ;; control socket, and :board-events false turns the listener
+              ;; off. Each event is handled off the reading thread, because a
+              ;; question takes as long as the agent does.
+              socket   (:control-socket (:opts view))
+              deaf     (when (and socket (not (false? (:board-events settings))))
+                         (let [env (assoc (select-keys ctx [:studies :agent :view])
+                                          :tell (fn [call args]
+                                                  (control/call! socket call args)))]
+                           (control/listen! socket
+                                            (fn [event]
+                                              (future (events/handle! env event))))))]
           ;; Nothing is launched here. The engine atom starts empty on purpose:
           ;; an engine exists once something asks for it.
           (reset! state {:ready?   true
@@ -160,6 +186,7 @@
                          :view     view
                          :catalog  view
                          :ctx      ctx
+                         :deaf     deaf
                          :engines  (atom {})})
           {:success? true :errors []}))
       (catch Exception why-the-init-failed
@@ -167,7 +194,9 @@
          :errors [(str "hive-chess failed to initialize: " (ex-message why-the-init-failed))]})))
 
   (shutdown! [_]
-    (let [{:keys [engines]} @state]
+    (let [{:keys [engines deaf]} @state]
+      ;; stop hearing the window before the engines go
+      (when deaf (deaf))
       (doseq [engine (vals (if engines @engines {}))]
         ;; quit! is idempotent by contract; a double shutdown must not throw
         (try

@@ -20,8 +20,13 @@
 
 (defn- ctor
   []
+  ;; :board-events false: a mounted addon listens to the board window's chat
+  ;; box, and a test must never reach a window that happens to be open.
   (chess-addon/addon-ctor {:engines-file (temp-engines-file)
-                           :out-dir (str (System/getProperty "java.io.tmpdir"))}))
+                           :out-dir (str (System/getProperty "java.io.tmpdir"))
+                           :studies-dir (str (System/getProperty "java.io.tmpdir")
+                                             "/hive-chess-addon-studies-" (System/nanoTime))
+                           :board-events false}))
 
 (deftest addon-ctor-answers-an-addon
   (let [a (ctor)]

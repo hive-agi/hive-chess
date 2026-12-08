@@ -12,7 +12,12 @@
    doubles."
   (:require [clojure.data.json :as json]
             [clojure.string :as str]
-            [hive-chess.service :as service]))
+            [hive-chess.chat :as chat]
+            [hive-chess.game :as game]
+            [hive-chess.ports :as ports]
+            [hive-chess.service :as service]
+            [hive-chess.study :as study]
+            [hive-chess.study.store :as study-store]))
 
 ;; Copyright (C) 2026 Pedro Gomes Branquinho (BuddhiLW) <pedrogbranquinho@gmail.com>
 ;;
@@ -21,7 +26,7 @@
 (def commands
   "Every command this tool accepts, in the order they are offered."
   ["analyse" "position" "line" "threats" "explain" "annotate" "show" "engines"
-   "import" "games" "explore" "themes" "study" "survey"])
+   "import" "games" "explore" "themes" "study" "survey" "session"])
 
 ;; =============================================================================
 ;; Rendering
@@ -206,9 +211,99 @@
     (failure {:error :chess/no-base
               :problem "the addon was mounted without a game base"})))
 
+;; =============================================================================
+;; Studies: a long-lived session on one game
+;; =============================================================================
+
+(defn- verb-args
+  "The arguments of a study verb, read from a request: the numbers as numbers
+   and the flags as booleans, whatever spelling the client sent them in."
+  [p]
+  (let [numbers (into {}
+                      (keep (fn [k] (when-let [n (->int (get p k))] [k n])))
+                      [:ply :at :multipv :nodes :movetime-ms :depth])
+        flags   (into {}
+                      (keep (fn [k] (when (some? (get p k)) [k (truthy? (get p k))])))
+                      [:draw :overwrite])]
+    (cond-> (merge (select-keys p [:moves :comment :mark :arrows :engine])
+                   numbers
+                   flags)
+      ;; `path` is already the PGN file of import, so a place in the tree
+      ;; travels as `place`
+      (sequential? (:place p)) (assoc :path (mapv ->int (:place p))))))
+
+(defn- study-env
+  "What a study verb may reach on this host."
+  [ctx]
+  (select-keys ctx [:engine-for :view :agent :cwd]))
+
+(defn- open-study
+  "Open a study of the game a request names (fen and moves, a base `game`, or
+   `pgn` with its variations), keep it, and answer where it stands."
+  [ctx studies p]
+  (let [spec (service/study-spec (based ctx (cond-> (position-request p)
+                                              (:pgn p) (assoc :pgn (:pgn p)))))]
+    (if (:error spec)
+      (failure spec)
+      (let [id     (or (some-> (:id p) str str/trim not-empty)
+                       ((or (:new-study-id ctx) study-store/new-id)))
+            opened (study/open id (:ok spec))]
+        (if (:error opened)
+          (failure opened)
+          (let [kept (ports/keep-study! studies (:ok opened))]
+            (if (:error kept)
+              (failure kept)
+              (text (study/state (:ok kept))))))))))
+
+(defn- ask-study
+  "One turn of talk with the agent about a study. A study the board follows
+   is shown again afterwards, with the answer in the comment box."
+  [ctx studies id p]
+  (let [answer (chat/ask! studies id (:text p) (study-env ctx))]
+    (if (:error answer)
+      (failure answer)
+      (let [found (:ok (ports/study-of studies id))]
+        (when (and (:follow? found) (:view ctx))
+          (ports/show! (:view ctx) (assoc (game/document (:game found))
+                                          :say (:reply (:ok answer)))))
+        (text (:ok answer))))))
+
+(defn- session-command
+  "The `session` command: `do` names what to do with the study `id`. Without
+   `do` the studies are listed."
+  [ctx p]
+  (let [studies (:studies ctx)
+        verb    (some-> (:do p) str str/trim str/lower-case not-empty)
+        id      (some-> (:id p) str str/trim not-empty)]
+    (cond
+      (nil? studies)
+      (failure {:error :chess/no-studies
+                :problem "the addon was mounted without a place for studies"})
+
+      (contains? #{nil "list"} verb)
+      (render (let [listed (ports/study-list studies)]
+                (if (:error listed) listed {:ok {:studies (:ok listed)}})))
+
+      (= "open" verb)
+      (open-study ctx studies p)
+
+      (nil? id)
+      (failure {:error :chess/no-study :problem "name the study with id"})
+
+      (= "close" verb)
+      (render (ports/drop-study! studies id))
+
+      (= "ask" verb)
+      (ask-study ctx studies id p)
+
+      :else
+      (render (study/act! studies id verb (verb-args p) (study-env ctx))))))
+
 (defn- run-command
   [ctx command p]
   (case command
+    "session" (session-command ctx p)
+
     "position" (render (service/position (based ctx (position-request p))))
 
     "line" (render (service/line (based ctx (position-request p))))
@@ -280,15 +375,15 @@
    :description
    (str "Chess on a real engine. The engine calculates, you explain: analyse a position "
         "before you judge it and never invent an evaluation. Commands: analyse (engine "
-        "lines, best first), position (FEN, diagram, legal moves), line (check moves), "
-        "threats (mates, winning captures, forks, pins), explain (a comment and the "
-        "threats for every move; a search limit adds engine evals and marks), annotate "
-        "(marks, comments, variations as PGN), show (put the game on the user's Nibbler "
-        "board; `at` picks the ply, `explain` comments every move), engines, import "
-        "(keep a PGN dump in the base), games (find by player, event, result, year, "
-        "opening), explore (what the base played from a position), themes (themes of "
-        "the base, counted), study (games showing a `theme`, and where), survey (what a "
-        "set of games shares against the base: piece squares, moves, themes). "
+        "lines), position (FEN, diagram, legal moves), line (check moves), threats "
+        "(mates, winning captures, forks, pins), explain (a comment and threats per "
+        "move; a search limit adds engine evals), annotate (marks, comments, variations "
+        "as PGN), show (put the game on the user's Nibbler board; `at` picks the ply, "
+        "`explain` comments every move), engines, import (keep a PGN dump), games (find "
+        "by player, event, result, year, opening), explore (what the base played from a "
+        "position), themes (counted), study (games showing a `theme`), survey (what a "
+        "set of games shares), session (a lasting study of one game: `do` open, state, "
+        "goto, play, branch, note, threats, explain, analyse, show, ask, close). "
         "A `game` id stands in for `moves`. "
         "Name the position with fen and moves; moves are SAN or UCI. A refusal names the "
         "problem and the legal moves.")
@@ -362,7 +457,32 @@
                   "won" {:type "boolean"
                          :description "study: only the occurrences of the side that won the game."}
                   "limit" {:type "integer" :minimum 1
-                           :description "study: how many occurrences to answer with. Default 30."}}
+                           :description "study: how many occurrences to answer with. Default 30."}
+                  "do" {:type "string"
+                        :enum (into ["open" "list" "ask" "close"] study/verb-names)
+                        :description "session: what to do. open starts a study of the game named by fen and moves, a base `game`, or `pgn` (variations kept) and answers its id; list names the studies; ask puts `text` to the agent wired to the host; close forgets the study. The rest work the game of the study `id`: state, goto (ply or place), back, forward, play (moves; a move the game does not hold opens a branch), branch (at, moves, comment: a line added beside the mainline), prune, note (comment, mark, arrows on the move the study stands on), threats (draw puts the arrows on the board), explain (comment every move; draw adds the arrows of the threats, overwrite replaces comments), analyse (the engine, where the study stands), pgn, show (put it on the board, which then follows the study)."}
+                  "id" {:type "string"
+                        :description "session: the study. open may name one; otherwise it is made up and answered."}
+                  "text" {:type "string"
+                          :description "session do=ask: what to ask the agent about the study."}
+                  "ply" {:type "integer" :minimum 0
+                         :description "session do=goto: a mainline move in plies; 0 is the start."}
+                  "place" {:type "array" :items {:type "integer"}
+                           :description "session do=goto: any move of the tree, by its path. [i] is mainline move i counted from 0; [i v j] is move j of variation v of it. state answers the paths the tree goes on with."}
+                  "mark" {:type "string" :enum ["!" "?" "!!" "??" "!?" "?!" ""]
+                          :description "session do=note: the mark of the move; empty clears it."}
+                  "arrows" {:type "array"
+                            :items {:type "object"
+                                    :properties {"from" {:type "string"}
+                                                 "to" {:type "string"}
+                                                 "color" {:type "string"
+                                                          :enum ["green" "red" "yellow" "blue"]}}
+                                    :required ["from" "to"]}
+                            :description "session do=note: arrows on the move, replacing the ones there."}
+                  "draw" {:type "boolean"
+                          :description "session do=threats: put the arrows of the threats on the move. do=explain: on every move."}
+                  "overwrite" {:type "boolean"
+                               :description "session do=explain: replace the comments already there."}}
                  :required ["command"]}
    ;; Not read-only: show writes a PGN file and changes or opens a window.
    :annotations {:readOnlyHint false :destructiveHint false

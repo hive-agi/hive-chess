@@ -234,6 +234,7 @@
                       (sort-by (comp - :gain))
                       (map (fn [{:keys [from to gain]}]
                              (assoc (named board to)
+                                    :from (fen/square-name from)
                                     :san (capture-san board sans from to)
                                     :with (piece-name (nth board from))
                                     :gain gain
