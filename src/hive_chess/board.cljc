@@ -84,7 +84,44 @@
          (slider-attacks? board (nth bishop-rays sq)
                           #{(piece-of by "b") (piece-of by "q")})))))
 
-(defn- king-square [board color]
+(defn- first-occupied
+  "The first occupied square along a ray of squares, or nil."
+  [board squares]
+  (first (filter #(nth board %) squares)))
+
+(defn attackers
+  "The squares of the pieces of color `by` that attack square sq: pawns,
+  knights and the king, then every slider with a clear line to it."
+  [board sq by]
+  (let [pawn-rank (if (= :w by) -1 1)
+        holds     (fn [kind] #(= (piece-of by kind) (nth board %)))
+        along     (fn [rays-at kinds]
+                    (keep (fn [squares]
+                            (when-let [from (first-occupied board squares)]
+                              (when (contains? kinds (nth board from)) from)))
+                          rays-at))]
+    (vec (concat
+          (keep #(when-let [from (step sq [% pawn-rank])]
+                   (when ((holds "p") from) from))
+                [-1 1])
+          (filter (holds "n") (nth knight-targets sq))
+          (filter (holds "k") (nth king-targets sq))
+          (along (nth bishop-rays sq) #{(piece-of by "b") (piece-of by "q")})
+          (along (nth rook-rays sq) #{(piece-of by "r") (piece-of by "q")})))))
+
+(defn rays-of
+  "The rays a piece of `kind` standing on sq slides along, each a vector of
+  squares outwards from it; empty for a piece that does not slide."
+  [kind sq]
+  (case kind
+    "b" (nth bishop-rays sq)
+    "r" (nth rook-rays sq)
+    "q" (into (nth bishop-rays sq) (nth rook-rays sq))
+    []))
+
+(defn king-square
+  "The square the king of `color` stands on."
+  [board color]
   (let [king (piece-of color "k")]
     (first (filter #(= king (nth board %)) (range 64)))))
 

@@ -62,4 +62,8 @@
   (find-games! [this request]
     "The games matching `query` (see hive-chess.base/find-games).")
   (game-by-id [this id]
-    "Ok value: the record of the game `id`, or a :chess/no-game refusal."))
+    "Ok value: the record of the game `id`, or a :chess/no-game refusal.")
+  (game-themes [this]
+    "Ok value: {game-id [occurrence ...]} for every kept game, the occurrences
+     being those of hive-chess.themes/game-themes. An implementation finds
+     them once per game and keeps them."))

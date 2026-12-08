@@ -20,7 +20,8 @@
 
 (def commands
   "Every command this tool accepts, in the order they are offered."
-  ["analyse" "position" "line" "annotate" "show" "engines" "import" "games" "explore"])
+  ["analyse" "position" "line" "threats" "explain" "annotate" "show" "engines"
+   "import" "games" "explore" "themes" "study" "survey"])
 
 ;; =============================================================================
 ;; Rendering
@@ -88,6 +89,11 @@
     (string? v) (parse-long (str/trim v))
     :else nil))
 
+(defn- truthy?
+  "A JSON flag: true, or the text \"true\" a client that sends strings writes."
+  [v]
+  (or (true? v) (= "true" (some-> v str str/trim str/lower-case))))
+
 (defn- variations [vs]
   (mapv (fn [v] (select-keys (params->map v) [:moves :comment])) (or vs [])))
 
@@ -124,7 +130,12 @@
     (:event p) (assoc :event (:event p))
     (:result p) (assoc :result (:result p))
     (:year p) (assoc :year (->int (:year p)))
-    (seq (:opening-sans p)) (assoc :opening-sans (vec (:opening-sans p)))))
+    (seq (:opening-sans p)) (assoc :opening-sans (vec (:opening-sans p)))
+    (:theme p) (assoc :theme (:theme p))
+    (:side p) (assoc :side (:side p))
+    (truthy? (:won p)) (assoc :won true)
+    (->int (:limit p)) (assoc :limit (->int (:limit p)))
+    (->int (:at p)) (assoc :at (->int (:at p)))))
 
 (defn- limit-request
   "The search limit, one of nodes, movetime-ms or depth."
@@ -149,7 +160,8 @@
     (:headers p) (assoc :headers (into {} (map (fn [[k v]] [(name k) (str v)]))
                                        (:headers p)))
     (:comment p) (assoc :comment (:comment p))
-    (->int (:at p)) (assoc :at (->int (:at p)))))
+    (->int (:at p)) (assoc :at (->int (:at p)))
+    (truthy? (:explain p)) (assoc :explain true)))
 
 ;; =============================================================================
 ;; Dispatch
@@ -169,6 +181,16 @@
     (if (:error looked-up)
       (failure looked-up)
       (f (:ok looked-up)))))
+
+(defn- with-engine-when-limited
+  "Run `f` on the engine when the request says how hard to search (nodes,
+   movetime-ms or depth), else on nil. Explaining a game is free without an
+   engine and costs one search per move with one, so the engine is started
+   only for a caller that asked for it."
+  [ctx p f]
+  (if (seq (dissoc (limit-request p) :multipv))
+    (with-engine ctx (:engine p) f)
+    (f nil)))
 
 (defn- based
   "A request with the ctx's base under :base, which is how the service reads a
@@ -193,7 +215,27 @@
 
     "annotate" (render (service/annotate (based ctx (annotated-request p))))
 
-    "show" (render (service/show (:view ctx) (based ctx (annotated-request p))))
+    "threats" (render (service/threats (based ctx (position-request p))))
+
+    "explain" (with-engine-when-limited
+                ctx p
+                (fn [engine]
+                  (render (service/explain engine
+                                           (based ctx (merge (annotated-request p)
+                                                             (limit-request p)))))))
+
+    "show" (with-engine-when-limited
+             ctx (if (truthy? (:explain p)) p {})
+             (fn [engine]
+               (render (service/show (:view ctx) engine
+                                     (based ctx (merge (annotated-request p)
+                                                       (limit-request p)))))))
+
+    "themes" (with-base ctx #(render (service/themes % (base-request p))))
+
+    "study" (with-base ctx #(render (service/study % (base-request p))))
+
+    "survey" (with-base ctx #(render (service/survey % (base-request p))))
 
     "engines" (render (service/engines (:catalog ctx)))
 
@@ -238,14 +280,16 @@
    :description
    (str "Chess on a real engine. The engine calculates, you explain: analyse a position "
         "before you judge it and never invent an evaluation. Commands: analyse (engine "
-        "lines with eval, best first), position (FEN, diagram, legal moves, result), line "
-        "(check moves and see where they lead), annotate (marks, comments and variations "
-        "as PGN), show (put the annotated game on the user's Nibbler board; the open "
-        "window changes in place, and `at` picks the ply it stands on, so call show again "
-        "with another `at` to walk the user through the game), engines (list engines), "
-        "import (keep a PGN dump in the game base), games (find games of the base by "
-        "player, event, result, year or opening), explore (what the base played from a "
-        "position, with counts and scores). A `game` id stands in for `moves`. "
+        "lines, best first), position (FEN, diagram, legal moves), line (check moves), "
+        "threats (mates, winning captures, forks, pins), explain (a comment and the "
+        "threats for every move; a search limit adds engine evals and marks), annotate "
+        "(marks, comments, variations as PGN), show (put the game on the user's Nibbler "
+        "board; `at` picks the ply, `explain` comments every move), engines, import "
+        "(keep a PGN dump in the base), games (find by player, event, result, year, "
+        "opening), explore (what the base played from a position), themes (themes of "
+        "the base, counted), study (games showing a `theme`, and where), survey (what a "
+        "set of games shares against the base: piece squares, moves, themes). "
+        "A `game` id stands in for `moves`. "
         "Name the position with fen and moves; moves are SAN or UCI. A refusal names the "
         "problem and the legal moves.")
    :inputSchema {:type "object"
@@ -256,7 +300,7 @@
                   "fen" {:type "string"
                          :description "The position in FEN. Default: the initial position."}
                   "moves" {:type "array" :items {:type "string"}
-                           :description "Moves played from fen, in SAN or UCI."}
+                           :description "Moves played from fen, in SAN or UCI. study and survey: with fen, a position the games must have passed through, by any move order."}
                   "multipv" {:type "integer" :minimum 1
                              :description "How many lines the engine reports. Default 1."}
                   "nodes" {:type "integer" :minimum 1
@@ -268,7 +312,7 @@
                   "engine" {:type "string"
                             :description "Engine id. Default: the configured engine."}
                   "at" {:type "integer" :minimum 0
-                        :description "show: the ply the board stands on. 0 is the start, 1 is after White's first move. Default: the end."}
+                        :description "show: the ply the board stands on. 0 is the start, 1 is after White's first move. Default: the end. survey: the ply at which the pieces are counted. Default 24."}
                   "annotations" {:type "array"
                                  :items {:type "object"
                                          :properties
@@ -308,7 +352,17 @@
                   "year" {:type "integer"
                           :description "games: the year of the game's date."}
                   "opening-sans" {:type "array" :items {:type "string"}
-                                  :description "games: the first moves of the game, in SAN. `moves` also sets them, read as SAN or UCI."}}
+                                  :description "games: the first moves of the game, in SAN. `moves` also sets them, read as SAN or UCI."}
+                  "explain" {:type "boolean"
+                             :description "show: comment every move with what it did and the threats, under your own annotations. With nodes, movetime_ms or depth the engine's evaluation is added."}
+                  "theme" {:type "string"
+                           :description "study: the theme to pick games by (fork, pin, skewer, discovered-check, double-check, sacrifice, queen-sacrifice, checkmate, back-rank-mate, smothered-mate, promotion, underpromotion, en-passant, opposite-castling, pawn-endgame, rook-endgame, queen-endgame, bishop-endgame, opposite-bishops-endgame, knight-endgame, bishop-vs-knight-endgame, rook-vs-minor-endgame, queen-vs-rook-endgame). survey: only the games that show it."}
+                  "side" {:type "string" :enum ["white" "black"]
+                          :description "study: the side the theme belongs to."}
+                  "won" {:type "boolean"
+                         :description "study: only the occurrences of the side that won the game."}
+                  "limit" {:type "integer" :minimum 1
+                           :description "study: how many occurrences to answer with. Default 30."}}
                  :required ["command"]}
    ;; Not read-only: show writes a PGN file and changes or opens a window.
    :annotations {:readOnlyHint false :destructiveHint false

@@ -7,12 +7,14 @@
   an import, so a search does not read the directory again. Every refusal is
   an error value in the :chess/* family; nothing throws out of a public
   function."
-  (:require [clojure.java.io :as io]
+  (:require [clojure.edn :as edn]
+            [clojure.java.io :as io]
             [clojure.string :as str]
             [hive-chess.base :as base]
             [hive-chess.fen :as fen]
             [hive-chess.ports :as ports]
-            [hive-chess.san :as san])
+            [hive-chess.san :as san]
+            [hive-chess.themes :as themes])
   (:import (java.io File IOException)
            (java.security MessageDigest)))
 
@@ -61,6 +63,58 @@
 (defn- loaded [state]
   (or (:records @state)
       (rebuild! state (:dir @state))))
+
+;; ---------------------------------------------------------------------------
+;; Themes: found once per game, kept beside the games
+
+(defn- themes-file [dir] (io/file (io/file dir) "themes.edn"))
+
+(defn- kept-themes
+  "The occurrences on disk, {game-id [occurrence ...]}: empty when the file
+  is absent, does not read, or was written by other detectors than these."
+  [dir]
+  (let [file (themes-file dir)
+        read (when (.isFile file)
+               (try
+                 (edn/read-string (slurp file))
+                 (catch Exception unreadable-themes
+                   (when unreadable-themes nil))))]
+    (if (and (map? read) (= themes/version (:version read)) (map? (:themes read)))
+      (:themes read)
+      {})))
+
+(defn- keep-themes!
+  "Write the occurrences under `dir`. A directory that cannot be written
+  costs the next start a recount and nothing else, so the failure is dropped."
+  [dir found]
+  (try
+    (let [file (themes-file dir)]
+      (io/make-parents file)
+      (spit file (pr-str {:version themes/version :themes found})))
+    (catch IOException unwritable-themes
+      (when unwritable-themes nil))))
+
+(defn- themed
+  "The occurrences of every loaded game. A game's id is a hash of what the
+  game is, so what was found for an id stays true: only a game the file does
+  not hold is replayed."
+  [state]
+  (let [records (loaded state)]
+    (or (:themes @state)
+        (let [dir   (:dir @state)
+              kept  (kept-themes dir)
+              ;; replaying a game is the cost of a base-wide study, and the
+              ;; games do not depend on each other: they are replayed in
+              ;; parallel
+              found (into {}
+                          (pmap (fn [record]
+                                  [(:id record)
+                                   (or (get kept (:id record))
+                                       (themes/game-themes record))])
+                                records))]
+          (when (not= found kept) (keep-themes! dir found))
+          (swap! state assoc :themes found)
+          found))))
 
 (defn- keep-game
   "Write `record` under `dir` unless its file is already there. Answers
@@ -148,7 +202,9 @@
   (game-by-id [_ id]
     (if-let [found (first (filter #(= id (:id %)) (loaded state)))]
       {:ok found}
-      {:error :chess/no-game :id id :problem "the base holds no game with that id"})))
+      {:error :chess/no-game :id id :problem "the base holds no game with that id"}))
+
+  (game-themes [_] {:ok (themed state)}))
 
 (defn store
   "A base at `dir` (default: ~/.local/share/hive-chess/base). Nothing is read

@@ -271,10 +271,16 @@
          (or (empty? opening-sans)
              (= (vec opening-sans) (vec (take (count opening-sans) (:sans record))))))))
 
+(defn matching
+  "The records that answer every filter of `query` (the filters of
+  `find-games`), all of them and in order."
+  [records query]
+  (filter #(matches? % query) records))
+
 (defn find-games
   "The summaries of the games matching `query`
   {:player :white :black :event :result :year :opening-sans [san ...]}, at
   most 50 of them. Answers {:ok {:total n :games [...]}}."
   [records query]
-  (let [hits (filter #(matches? % query) records)]
+  (let [hits (matching records query)]
     {:ok {:total (count hits) :games (mapv summary (take summary-limit hits))}}))
