@@ -168,6 +168,23 @@
              (:session (state engine))))
       (is (= :chess/engine-launch-failed (:error (ports/start! engine)))))))
 
+(deftest an-engine-made-without-recording-records-nothing
+  (let [engine (fake "ok")]
+    (try
+      (is (= "e2e4" (:bestmove (:ok (ports/analyse! engine {:fen :startpos :limit {:nodes 10}})))))
+      (testing "an open session keeps no trace"
+        (is (not (contains? (state engine) :trace)))
+        (is (= [] (process/traces engine))))
+      (finally (ports/quit! engine))))
+  (testing "a closed session leaves none either"
+    (let [engine (fake "ok")]
+      (ports/analyse! engine {:fen :startpos :limit {:nodes 10}})
+      (ports/quit! engine)
+      (ports/analyse! engine {:fen :startpos :limit {:nodes 10}})
+      (ports/quit! engine)
+      (is (not-any? #(contains? (state engine) %) [:trace :traces :record-traces?]))
+      (is (= [] (process/traces engine))))))
+
 (deftest quit-is-idempotent-and-releases-the-process
   (let [engine (fake "ok")]
     (ports/start! engine)

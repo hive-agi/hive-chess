@@ -16,20 +16,22 @@
    :ready-timeout-ms     120000
    :search-timeout-ms    120000
    :stop-timeout-ms      15000
-   :limit                {:nodes 800}})
+   :limit                {:nodes 800}
+   :record-traces?       false})
 
 (defn- fire!
   "Step the session held in the state atom. The refusal, or {:ok state}.
-  Every step taken is appended to the session's trace, in the shape a trace
-  of the :chess/engine machine has: the transition, its input and the state
-  after it. A refusal changes nothing and is not recorded."
+  When the engine records traces (opt :record-traces?), every step taken is
+  appended to the session's trace, in the shape a trace of the :chess/engine
+  machine has: the transition, its input and the state after it. A refusal
+  changes nothing and is not recorded."
   [state id]
   (let [result (session/fire (:session @state) id)]
     (when-let [next-state (:ok result)]
-      (swap! state #(-> %
-                        (assoc :session next-state)
-                        (update :trace (fnil conj [])
-                                {:command id :input {} :state-after next-state}))))
+      (swap! state #(cond-> (assoc % :session next-state)
+                      (:record-traces? %)
+                      (update :trace (fnil conj [])
+                              {:command id :input {} :state-after next-state}))))
     result))
 
 (defn- send! [state command]
@@ -252,8 +254,8 @@
   the analyse that held it still returns its bestmove. Whatever is already
   gone is cleaned up anyway. A session that had fallen back forgets it: the
   next one tries the preferred options again. The session starts over from
-  the machine's initial state, so the trace recorded so far is closed and the
-  next session records a new one."
+  the machine's initial state; when the engine records traces, the trace
+  recorded so far is closed and the next session records a new one."
   [state lock opts]
   (when (pos? (:busy @state 0))
     (stop-and-settle! state (:stop-timeout-ms opts)))
@@ -274,10 +276,12 @@
   (when-let [^Process process (:process @state)]
     (.destroyForcibly process))
   (swap! state #(-> %
-                    (update :traces (fnil conj [])
-                            {:init session/initial :steps (vec (:trace %))})
+                    (cond-> (:record-traces? %)
+                      (-> (update :traces (fnil conj [])
+                                  {:init session/initial :steps (vec (:trace %))})
+                          (dissoc :trace)))
                     (dissoc :process :out :queue :declared :busy
-                            :fallback? :fallback-because :trace)
+                            :fallback? :fallback-because)
                     (assoc :session session/initial)))
   {:ok {:engine (:id @state) :phase :down}})
 
@@ -355,12 +359,18 @@
 (defn engine
   "An IEngine over the UCI program at (:path spec). spec is one entry of
   ports/engine-specs: {:id :path :args :options}. opts overrides `defaults`.
-  Nothing is launched until start! or the first analyse!."
+  Nothing is launched until start! or the first analyse!.
+
+  opts :record-traces? true makes the engine keep every step it takes, for
+  `traces`. Off by default: the record grows with every step and is never
+  trimmed, so it is for tests and evidence runs, not a long-lived engine."
   ([spec] (engine spec {}))
   ([spec opts]
-   (->UciProcess spec (merge defaults opts)
-                 (atom {:id (:id spec) :session session/initial})
-                 (Object.))))
+   (let [opts (merge defaults opts)]
+     (->UciProcess spec opts
+                   (atom (cond-> {:id (:id spec) :session session/initial}
+                           (:record-traces? opts) (assoc :record-traces? true)))
+                   (Object.)))))
 
 (defn phase
   "The session phase of an engine made by `engine`."
@@ -372,7 +382,10 @@
   {:init initial-state :steps [{:command transition :input {} :state-after
   state} ...]}, one per session ended by quit!, then the session still open.
   These are the steps the adapter actually took, in order, so a replay of them
-  on the machine says whether the adapter only ever did what it allows."
+  on the machine says whether the adapter only ever did what it allows.
+
+  Answers [] for an engine made without opts :record-traces? true: nothing is
+  recorded then."
   [^UciProcess engine]
   (let [{:keys [traces trace]} @(:state engine)]
     (cond-> (vec traces)

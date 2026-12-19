@@ -17,8 +17,13 @@
 (def ^:private script
   (.getAbsolutePath (io/file "test/resources" "fake-uci.sh")))
 
+(def recording
+  "Engine opts that make the adapter record its steps for `process/traces`."
+  {:record-traces? true})
+
 (defn- fake [mode & [opts]]
-  (process/engine {:id "fake" :path "bash" :args [script mode]} (or opts {})))
+  (process/engine {:id "fake" :path "bash" :args [script mode]}
+                  (merge recording opts)))
 
 (def compiled-machine
   "The :chess/engine machine as hive-domain compiles it from the spec."
@@ -51,7 +56,8 @@
 (defn recorded-traces
   "Every session of the adapter over the scripted engine: two searches on one
   process, a search stopped at its budget, an engine that dies mid-search and
-  is relaunched, a launch that fails, a stop refused at rest."
+  is relaunched, a launch that fails, a stop refused at rest. Every engine is
+  made with `recording` on."
   []
   (vec (concat
         (run-scenario! "ok" {}
@@ -62,7 +68,8 @@
                        (fn [e] (ports/analyse! e {:fen :startpos :limit {:nodes 10}})))
         (run-scenario! "die" {}
                        (fn [e] (ports/analyse! e {:fen :startpos :limit {:nodes 10}})))
-        (let [engine (process/engine {:id "none" :path "/nonexistent/uci-engine" :args []} {})]
+        (let [engine (process/engine {:id "none" :path "/nonexistent/uci-engine" :args []}
+                                     recording)]
           (try (ports/analyse! engine {:fen :startpos :limit {:nodes 10}})
                (finally (ports/quit! engine)))
           (process/traces engine))

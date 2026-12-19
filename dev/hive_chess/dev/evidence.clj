@@ -25,7 +25,9 @@
 
 (defn conformance-result
   "The conformance of the session the adapter steps, over every session the
-  adapter recorded against the scripted engine."
+  adapter recorded against the scripted engine. Recording is off in a
+  production engine; the engines of this run are made with
+  engine-conformance/recording, which turns it on."
   []
   (conformance/conform engine-conformance/session-impl
                        engine-conformance/model
