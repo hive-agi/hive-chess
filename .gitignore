@@ -4,3 +4,7 @@
 target/
 .nrepl-port
 local.deps.edn
+# Written by the evidence run: recife's lowered namespaces and TLC operator
+# classes, and the Ansatz kernel's content-addressed proof artifacts.
+classes/
+modules/chess/src-generated/certificates/

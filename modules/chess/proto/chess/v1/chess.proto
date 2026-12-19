@@ -95,6 +95,13 @@ service Engine {
   option (hive.domain.v1.machine_invariants) = ":chess/search-needs-position";
   option (hive.domain.v1.machine_invariants) = ":chess/no-position-before-ready";
 
+  option (hive.domain.v1.machine_liveness) = ":chess/search-ends";
+
+  // A search ends: the engine's bestmove brings the session back to idle. The
+  // process may also die first, which leaves it down; nothing else stops a
+  // search. Holds under weak fairness of BestMove alone.
+  option (hive.domain.v1.law) = "{:id :chess/search-ends, :kind :leads-to, :params {:state :chess/engine-state}, :when [:in [:get [:var :state] :phase] #{:searching :stopping}], :assert [:in [:get [:var :state] :phase] #{:idle :down}], :satisfies [\"REQ-UCI-1 a search always ends in exactly one bestmove\"]}";
+
   option (hive.domain.v1.law) = "{:id :chess/searching-owes-bestmove, :kind :invariant, :params {:state :chess/engine-state}, :assert [:implies [:in [:get [:var :state] :phase] #{:searching :stopping}] [:= [:get [:var :state] :bestmove-owed] 1]], :satisfies [\"REQ-UCI-1 a search always ends in exactly one bestmove\"]}";
   option (hive.domain.v1.law) = "{:id :chess/bestmove-owed-only-while-searching, :kind :invariant, :params {:state :chess/engine-state}, :assert [:implies [:= [:get [:var :state] :bestmove-owed] 1] [:in [:get [:var :state] :phase] #{:searching :stopping}]], :satisfies [\"REQ-UCI-1 a search always ends in exactly one bestmove\"]}";
   option (hive.domain.v1.law) = "{:id :chess/search-needs-position, :kind :invariant, :params {:state :chess/engine-state}, :assert [:implies [:in [:get [:var :state] :phase] #{:searching :stopping}] [:= [:get [:var :state] :position-set] true]], :satisfies [\"REQ-UCI-2 go is never sent before a position\"]}";
@@ -134,6 +141,7 @@ service Engine {
   rpc BestMove(NoInput) returns (EngineState) {
     option (hive.domain.v1.guard) = "[:in [:get [:var :state] :phase] #{:searching :stopping}]";
     option (hive.domain.v1.updates) = "{:phase :idle, :bestmove-owed 0}";
+    option (hive.domain.v1.fairness) = "weak";
   }
 
   // The process died or its output ended. Whatever it owed is gone with it,

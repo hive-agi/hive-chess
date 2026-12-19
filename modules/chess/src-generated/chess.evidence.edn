@@ -1,0 +1,2041 @@
+{:assurance
+ [{:declared? false,
+   :kind :law,
+   :reached :model-checked,
+   :required :tested,
+   :subject {:law :chess/bestmove-owed-only-while-searching},
+   :verdict :pass}
+  {:declared? false,
+   :kind :law,
+   :reached :model-checked,
+   :required :tested,
+   :subject {:law :chess/no-position-before-ready},
+   :verdict :pass}
+  {:declared? false,
+   :kind :law,
+   :reached :model-checked,
+   :required :tested,
+   :subject {:law :chess/search-ends},
+   :verdict :pass}
+  {:declared? false,
+   :kind :law,
+   :reached :model-checked,
+   :required :tested,
+   :subject {:law :chess/search-needs-position},
+   :verdict :pass}
+  {:declared? false,
+   :kind :law,
+   :reached :model-checked,
+   :required :tested,
+   :subject {:law :chess/searching-owes-bestmove},
+   :verdict :pass}
+  {:declared? false,
+   :kind :invariant,
+   :reached :model-checked,
+   :required :tested,
+   :subject
+   {:law :chess/bestmove-owed-only-while-searching,
+    :machine :chess/engine},
+   :verdict :pass}
+  {:declared? false,
+   :kind :invariant,
+   :reached :model-checked,
+   :required :tested,
+   :subject
+   {:law :chess/no-position-before-ready, :machine :chess/engine},
+   :verdict :pass}
+  {:declared? false,
+   :kind :liveness,
+   :reached :model-checked,
+   :required :tested,
+   :subject {:law :chess/search-ends, :machine :chess/engine},
+   :verdict :pass}
+  {:declared? false,
+   :kind :invariant,
+   :reached :model-checked,
+   :required :tested,
+   :subject
+   {:law :chess/search-needs-position, :machine :chess/engine},
+   :verdict :pass}
+  {:declared? false,
+   :kind :invariant,
+   :reached :model-checked,
+   :required :tested,
+   :subject
+   {:law :chess/searching-owes-bestmove, :machine :chess/engine},
+   :verdict :pass}
+  {:declared? false,
+   :kind :transition,
+   :reached :failed,
+   :required :tested,
+   :subject {:machine :chess/engine, :transition :chess/best-move},
+   :verdict :pass}
+  {:declared? false,
+   :kind :transition,
+   :reached :failed,
+   :required :tested,
+   :subject {:machine :chess/engine, :transition :chess/crash},
+   :verdict :pass}
+  {:declared? false,
+   :kind :transition,
+   :reached :failed,
+   :required :tested,
+   :subject {:machine :chess/engine, :transition :chess/go},
+   :verdict :pass}
+  {:declared? false,
+   :kind :transition,
+   :reached :unproven,
+   :required :tested,
+   :subject {:machine :chess/engine, :transition :chess/launch},
+   :verdict :pass}
+  {:declared? false,
+   :kind :transition,
+   :reached :unproven,
+   :required :tested,
+   :subject {:machine :chess/engine, :transition :chess/quit},
+   :verdict :pass}
+  {:declared? false,
+   :kind :transition,
+   :reached :unproven,
+   :required :tested,
+   :subject {:machine :chess/engine, :transition :chess/ready},
+   :verdict :pass}
+  {:declared? false,
+   :kind :transition,
+   :reached :unproven,
+   :required :tested,
+   :subject {:machine :chess/engine, :transition :chess/set-position},
+   :verdict :pass}
+  {:declared? false,
+   :kind :transition,
+   :reached :unproven,
+   :required :tested,
+   :subject {:machine :chess/engine, :transition :chess/stop},
+   :verdict :pass}],
+ :bundle/version 1,
+ :certificates
+ {:chess.engine/chess.bestmove-owed-only-while-searching.init
+  {:artifact
+   "sha256:2f21027ce6cc35da37c3b9d6ddefaf0594ea963559106263b71998236cf5544f",
+   :law-id :chess.engine/chess.bestmove-owed-only-while-searching.init,
+   :params [],
+   :prop (=> (= Int 0 1) (= Int 0 1)),
+   :prover :ansatz,
+   :status :proven,
+   :tactics [(intro h0) (omega)],
+   :theorem
+   chess_engine_chess_bestmove_owed_only_while_searching_init},
+  :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.best-move.1
+  {:artifact
+   "sha256:5c5848718a18ee2be33fb17592c84b3f745a119560b5d91beca28b74a31032fb",
+   :law-id
+   :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.best-move.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (Or (= Int state_phase 3) (= Int state_phase 4))
+              (=> (= Int 0 1) (= Int 0 1))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (omega)],
+   :theorem
+   chess_engine_chess_bestmove_owed_only_while_searching_step_chess_best_move_1},
+  :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.go.1
+  {:artifact
+   "sha256:48f0e7d6ed59c16e43aabdca2251ca99c50fac8f844d900c8aad3a59f4ed16dd",
+   :law-id
+   :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.go.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (= Int state_phase 2)
+              (=>
+               (= Int state_position_set 1)
+               (=> (= Int 1 1) (= Int 0 0)))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (intro h12)
+    (omega)],
+   :theorem
+   chess_engine_chess_bestmove_owed_only_while_searching_step_chess_go_1},
+  :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.launch.1
+  {:artifact
+   "sha256:93323c1b6d8c76bc1ebe8efa64c63c1b91d156e8be2e324400e666f4d6588ac3",
+   :law-id
+   :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.launch.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (= Int state_phase 0)
+              (=>
+               (= Int state_bestmove_owed 1)
+               (= Int 0 1))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (omega)],
+   :theorem
+   chess_engine_chess_bestmove_owed_only_while_searching_step_chess_launch_1},
+  :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.ready.1
+  {:artifact
+   "sha256:16300026e910cc9c2853eb591f946f753d86b1b8ccd589c88b6f8a38fbd37bc0",
+   :law-id
+   :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.ready.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (= Int state_phase 1)
+              (=>
+               (= Int state_bestmove_owed 1)
+               (= Int 0 1))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (omega)],
+   :theorem
+   chess_engine_chess_bestmove_owed_only_while_searching_step_chess_ready_1},
+  :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.set-position.1
+  {:artifact
+   "sha256:5b048440d4c253342fe85ea55158bdbdaba1166ea409be360131acfb29bcb60a",
+   :law-id
+   :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.set-position.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (= Int state_phase 2)
+              (=>
+               (= Int state_bestmove_owed 1)
+               (Or
+                (= Int state_phase 3)
+                (= Int state_phase 4)))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (omega)],
+   :theorem
+   chess_engine_chess_bestmove_owed_only_while_searching_step_chess_set_position_1},
+  :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.stop.1
+  {:artifact
+   "sha256:095d1bee5c88a0cecabeaf242fc536ab92aa858c199b58cc557c70e5c8f85a46",
+   :law-id
+   :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.stop.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (= Int state_phase 3)
+              (=>
+               (= Int state_bestmove_owed 1)
+               (= Int 0 0))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (omega)],
+   :theorem
+   chess_engine_chess_bestmove_owed_only_while_searching_step_chess_stop_1},
+  :chess.engine/chess.no-position-before-ready.init
+  {:artifact
+   "sha256:4998413282a89d4d9ad18661591b16793ebb047f89df8f48867b5f92aadabaeb",
+   :law-id :chess.engine/chess.no-position-before-ready.init,
+   :params [],
+   :prop (=> (= Int 0 0) (= Int 0 0)),
+   :prover :ansatz,
+   :status :proven,
+   :tactics [(intro h0) (omega)],
+   :theorem chess_engine_chess_no_position_before_ready_init},
+  :chess.engine/chess.no-position-before-ready.step.chess.best-move.1
+  {:artifact
+   "sha256:630d546e01fa5ce369eea5017d810540080cdb0528d9d62f28a85e0b6b1bc730",
+   :law-id
+   :chess.engine/chess.no-position-before-ready.step.chess.best-move.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (Or (= Int state_phase 3) (= Int state_phase 4))
+              (=> (= Int 0 1) (= Int state_position_set 0))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (omega)],
+   :theorem
+   chess_engine_chess_no_position_before_ready_step_chess_best_move_1},
+  :chess.engine/chess.no-position-before-ready.step.chess.go.1
+  {:artifact
+   "sha256:41d770dbaac2af6dc487225185836bee19aaafd3696facab5e06436e3fd4ceb5",
+   :law-id
+   :chess.engine/chess.no-position-before-ready.step.chess.go.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (= Int state_phase 2)
+              (=>
+               (= Int state_position_set 1)
+               (=>
+                (= Int 0 1)
+                (= Int state_position_set 0)))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (intro h12)
+    (omega)],
+   :theorem
+   chess_engine_chess_no_position_before_ready_step_chess_go_1},
+  :chess.engine/chess.no-position-before-ready.step.chess.launch.1
+  {:artifact
+   "sha256:0b7d0d77ba129ad599f21e03722eb7ac237556936e36511747dd54c7c0827121",
+   :law-id
+   :chess.engine/chess.no-position-before-ready.step.chess.launch.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (= Int state_phase 0)
+              (=> (= Int 0 0) (= Int state_position_set 0))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (omega)],
+   :theorem
+   chess_engine_chess_no_position_before_ready_step_chess_launch_1},
+  :chess.engine/chess.no-position-before-ready.step.chess.ready.1
+  {:artifact
+   "sha256:aad54a76eaf9eb4f5e05817ede15958f20f319430d056e7c0d8df7e4c851aff9",
+   :law-id
+   :chess.engine/chess.no-position-before-ready.step.chess.ready.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (= Int state_phase 1)
+              (=> (= Int 0 1) (= Int state_position_set 0))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (omega)],
+   :theorem
+   chess_engine_chess_no_position_before_ready_step_chess_ready_1},
+  :chess.engine/chess.no-position-before-ready.step.chess.set-position.1
+  {:artifact
+   "sha256:af5bb40dc070a7849de7c17c6a036b8873d5ef7c7d29b6f7d1c4907af9867ae6",
+   :law-id
+   :chess.engine/chess.no-position-before-ready.step.chess.set-position.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (= Int state_phase 2)
+              (=>
+               (Or (= Int state_phase 0) (= Int state_phase 1))
+               (= Int 0 1))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (omega)],
+   :theorem
+   chess_engine_chess_no_position_before_ready_step_chess_set_position_1},
+  :chess.engine/chess.no-position-before-ready.step.chess.stop.1
+  {:artifact
+   "sha256:c33326126f3aefdcdf5b83f60668fe4a310e5a49c7b9ff7e32a49a41faabfb20",
+   :law-id
+   :chess.engine/chess.no-position-before-ready.step.chess.stop.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (= Int state_phase 3)
+              (=> (= Int 0 1) (= Int state_position_set 0))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (omega)],
+   :theorem
+   chess_engine_chess_no_position_before_ready_step_chess_stop_1},
+  :chess.engine/chess.search-needs-position.init
+  {:artifact
+   "sha256:bf73080002131e596c0a8a2532577fdebf8daea5e495993d25aed8b35d5292ca",
+   :law-id :chess.engine/chess.search-needs-position.init,
+   :params [],
+   :prop (=> (= Int 0 1) (= Int 0 1)),
+   :prover :ansatz,
+   :status :proven,
+   :tactics [(intro h0) (omega)],
+   :theorem chess_engine_chess_search_needs_position_init},
+  :chess.engine/chess.search-needs-position.step.chess.best-move.1
+  {:artifact
+   "sha256:b2e4a3ad255a0bf434402eaea3b35299aa9d593538a4a0dfd36dfdc02d49c733",
+   :law-id
+   :chess.engine/chess.search-needs-position.step.chess.best-move.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (Or (= Int state_phase 3) (= Int state_phase 4))
+              (=> (= Int 0 1) (= Int state_position_set 1))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (omega)],
+   :theorem
+   chess_engine_chess_search_needs_position_step_chess_best_move_1},
+  :chess.engine/chess.search-needs-position.step.chess.go.1
+  {:artifact
+   "sha256:0b75440b08b951b1113e1362ced337e66b95316f61bdda8ee1b1073af98b4542",
+   :law-id :chess.engine/chess.search-needs-position.step.chess.go.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (= Int state_phase 2)
+              (=>
+               (= Int state_position_set 1)
+               (=>
+                (= Int 0 0)
+                (= Int state_position_set 1)))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (intro h12)
+    (omega)],
+   :theorem chess_engine_chess_search_needs_position_step_chess_go_1},
+  :chess.engine/chess.search-needs-position.step.chess.launch.1
+  {:artifact
+   "sha256:f42f4381eee56bb49e973ecd812389fd7fd6f85a5933494ff73572a0b18d9369",
+   :law-id
+   :chess.engine/chess.search-needs-position.step.chess.launch.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (= Int state_phase 0)
+              (=> (= Int 0 1) (= Int state_position_set 1))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (omega)],
+   :theorem
+   chess_engine_chess_search_needs_position_step_chess_launch_1},
+  :chess.engine/chess.search-needs-position.step.chess.ready.1
+  {:artifact
+   "sha256:9bf0d5a42afb621e4ccacc7b2a0e2e3af5c27cff93785042cd73bd1ca883d8cc",
+   :law-id
+   :chess.engine/chess.search-needs-position.step.chess.ready.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (= Int state_phase 1)
+              (=> (= Int 0 1) (= Int state_position_set 1))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (omega)],
+   :theorem
+   chess_engine_chess_search_needs_position_step_chess_ready_1},
+  :chess.engine/chess.search-needs-position.step.chess.set-position.1
+  {:artifact
+   "sha256:eb784f308360d16b2ae7ac8c1a8438cbe573171d69aada028fe8cb72993139f2",
+   :law-id
+   :chess.engine/chess.search-needs-position.step.chess.set-position.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (= Int state_phase 2)
+              (=>
+               (Or (= Int state_phase 3) (= Int state_phase 4))
+               (= Int 0 0))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (omega)],
+   :theorem
+   chess_engine_chess_search_needs_position_step_chess_set_position_1},
+  :chess.engine/chess.search-needs-position.step.chess.stop.1
+  {:artifact
+   "sha256:3c0c402b5e7cedbf9a740ccfcbf1dfee10582307a75da85209bd2384bbaf7b9a",
+   :law-id :chess.engine/chess.search-needs-position.step.chess.stop.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (= Int state_phase 3)
+              (=> (= Int 0 0) (= Int state_position_set 1))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (omega)],
+   :theorem
+   chess_engine_chess_search_needs_position_step_chess_stop_1},
+  :chess.engine/chess.searching-owes-bestmove.init
+  {:artifact
+   "sha256:b212f6e368fda92213691fc1b914654b9a1432ae56eaed851b66c89853e026ea",
+   :law-id :chess.engine/chess.searching-owes-bestmove.init,
+   :params [],
+   :prop (=> (= Int 0 1) (= Int 0 1)),
+   :prover :ansatz,
+   :status :proven,
+   :tactics [(intro h0) (omega)],
+   :theorem chess_engine_chess_searching_owes_bestmove_init},
+  :chess.engine/chess.searching-owes-bestmove.step.chess.best-move.1
+  {:artifact
+   "sha256:33448dfb77e2177567a78b0a71ca514692fb3c287206c90d8cab4303d18d3a59",
+   :law-id
+   :chess.engine/chess.searching-owes-bestmove.step.chess.best-move.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (Or (= Int state_phase 3) (= Int state_phase 4))
+              (=> (= Int 0 1) (= Int 0 1))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (omega)],
+   :theorem
+   chess_engine_chess_searching_owes_bestmove_step_chess_best_move_1},
+  :chess.engine/chess.searching-owes-bestmove.step.chess.go.1
+  {:artifact
+   "sha256:f54804384882657ffbbfcdeb68ce8fa230ada4105bbad136772ab4565fda2953",
+   :law-id :chess.engine/chess.searching-owes-bestmove.step.chess.go.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (= Int state_phase 2)
+              (=>
+               (= Int state_position_set 1)
+               (=> (= Int 0 0) (= Int 1 1)))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (intro h12)
+    (omega)],
+   :theorem
+   chess_engine_chess_searching_owes_bestmove_step_chess_go_1},
+  :chess.engine/chess.searching-owes-bestmove.step.chess.launch.1
+  {:artifact
+   "sha256:fcd7e1f287b0be48b008de24d1cac0c85672c23af1cc3ba44deb0feae1844b20",
+   :law-id
+   :chess.engine/chess.searching-owes-bestmove.step.chess.launch.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (= Int state_phase 0)
+              (=>
+               (= Int 0 1)
+               (= Int state_bestmove_owed 1))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (omega)],
+   :theorem
+   chess_engine_chess_searching_owes_bestmove_step_chess_launch_1},
+  :chess.engine/chess.searching-owes-bestmove.step.chess.ready.1
+  {:artifact
+   "sha256:4866364092d160fb7a83eccae162fdf0c4feb56f8fcb1905529f79ba5c254e89",
+   :law-id
+   :chess.engine/chess.searching-owes-bestmove.step.chess.ready.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (= Int state_phase 1)
+              (=>
+               (= Int 0 1)
+               (= Int state_bestmove_owed 1))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (omega)],
+   :theorem
+   chess_engine_chess_searching_owes_bestmove_step_chess_ready_1},
+  :chess.engine/chess.searching-owes-bestmove.step.chess.set-position.1
+  {:artifact
+   "sha256:e1698daedcaefb2f05c79bd7ad5304f80c82a684cb55c3ffee947253de1e7326",
+   :law-id
+   :chess.engine/chess.searching-owes-bestmove.step.chess.set-position.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (= Int state_phase 2)
+              (=>
+               (Or (= Int state_phase 3) (= Int state_phase 4))
+               (= Int state_bestmove_owed 1))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (omega)],
+   :theorem
+   chess_engine_chess_searching_owes_bestmove_step_chess_set_position_1},
+  :chess.engine/chess.searching-owes-bestmove.step.chess.stop.1
+  {:artifact
+   "sha256:d1c02cffcdc42426bfe6e58389349de54ac57e6fd484f20b7f605cef73a8ad5f",
+   :law-id
+   :chess.engine/chess.searching-owes-bestmove.step.chess.stop.1,
+   :params
+   [state_phase
+    :-
+    Int
+    state_bestmove_owed
+    :-
+    Int
+    state_position_set
+    :-
+    Int],
+   :prop
+   (=>
+    (>= Int state_phase 0)
+    (=>
+     (<= Int state_phase 5)
+     (=>
+      (>= Int state_bestmove_owed 0)
+      (=>
+       (<= Int state_bestmove_owed 1)
+       (=>
+        (>= Int state_position_set 0)
+        (=>
+         (<= Int state_position_set 1)
+         (=>
+          (=>
+           (Or (= Int state_phase 3) (= Int state_phase 4))
+           (= Int state_bestmove_owed 1))
+          (=>
+           (=>
+            (= Int state_bestmove_owed 1)
+            (Or (= Int state_phase 3) (= Int state_phase 4)))
+           (=>
+            (=>
+             (Or (= Int state_phase 3) (= Int state_phase 4))
+             (= Int state_position_set 1))
+            (=>
+             (=>
+              (Or (= Int state_phase 0) (= Int state_phase 1))
+              (= Int state_position_set 0))
+             (=>
+              (= Int state_phase 3)
+              (=>
+               (= Int 0 0)
+               (= Int state_bestmove_owed 1))))))))))))),
+   :prover :ansatz,
+   :status :proven,
+   :tactics
+   [(intro h0)
+    (intro h1)
+    (intro h2)
+    (intro h3)
+    (intro h4)
+    (intro h5)
+    (intro h6)
+    (intro h7)
+    (intro h8)
+    (intro h9)
+    (intro h10)
+    (intro h11)
+    (omega)],
+   :theorem
+   chess_engine_chess_searching_owes_bestmove_step_chess_stop_1}},
+ :conformance
+ {:chess/engine
+  {:bounds
+   {:depth nil,
+    :dropped-steps 0,
+    :dropped-traces 0,
+    :explored-states nil,
+    :truncated? false,
+    :walk-length nil},
+   :seeds [],
+   :status :tested,
+   :steps 31,
+   :traces 5,
+   :uncovered #{}}},
+ :domain :chess/v1,
+ :domain-version "0.1.0",
+ :failures
+ [{:reason :mutant-survived,
+   :subject
+   {:dropped [:= [:get [:var :state] :phase] :idle],
+    :machine :chess/engine,
+    :transition :chess/go}}
+  {:reason :mutant-survived,
+   :subject
+   {:dropped
+    [:in
+     [:get [:var :state] :phase]
+     #{:handshake :idle :searching :stopping}],
+    :machine :chess/engine,
+    :transition :chess/crash}}
+  {:reason :mutant-survived,
+   :subject
+   {:dropped [:in [:get [:var :state] :phase] #{:searching :stopping}],
+    :machine :chess/engine,
+    :transition :chess/best-move}}
+  {:reason :not-lowerable,
+   :subject
+   {:input {},
+    :law :chess/bestmove-owed-only-while-searching,
+    :machine :chess/engine,
+    :transition :chess/crash}}
+  {:reason :not-lowerable,
+   :subject
+   {:input {},
+    :law :chess/bestmove-owed-only-while-searching,
+    :machine :chess/engine,
+    :transition :chess/quit}}
+  {:reason :not-lowerable,
+   :subject
+   {:input {},
+    :law :chess/no-position-before-ready,
+    :machine :chess/engine,
+    :transition :chess/crash}}
+  {:reason :not-lowerable,
+   :subject
+   {:input {},
+    :law :chess/no-position-before-ready,
+    :machine :chess/engine,
+    :transition :chess/quit}}
+  {:reason :not-lowerable,
+   :subject
+   {:input {},
+    :law :chess/search-needs-position,
+    :machine :chess/engine,
+    :transition :chess/crash}}
+  {:reason :not-lowerable,
+   :subject
+   {:input {},
+    :law :chess/search-needs-position,
+    :machine :chess/engine,
+    :transition :chess/quit}}
+  {:reason :not-lowerable,
+   :subject
+   {:input {},
+    :law :chess/searching-owes-bestmove,
+    :machine :chess/engine,
+    :transition :chess/crash}}
+  {:reason :not-lowerable,
+   :subject
+   {:input {},
+    :law :chess/searching-owes-bestmove,
+    :machine :chess/engine,
+    :transition :chess/quit}}
+  {:reason :not-inductive,
+   :subject
+   {:law :chess/bestmove-owed-only-while-searching,
+    :machine :chess/engine}}
+  {:reason :not-inductive,
+   :subject
+   {:law :chess/no-position-before-ready, :machine :chess/engine}}
+  {:reason :not-inductive,
+   :subject
+   {:law :chess/search-needs-position, :machine :chess/engine}}
+  {:reason :not-inductive,
+   :subject
+   {:law :chess/searching-owes-bestmove, :machine :chess/engine}}],
+ :inductive
+ {:chess/engine
+  {:chess/bestmove-owed-only-while-searching
+   {:failing
+    [{:input {},
+      :kind :inductive-step,
+      :law
+      :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.crash.1,
+      :reason :lowering-refused,
+      :status :unsupported,
+      :transition :chess/crash}
+     {:input {},
+      :kind :inductive-step,
+      :law
+      :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.quit.1,
+      :reason :lowering-refused,
+      :status :unsupported,
+      :transition :chess/quit}],
+    :obligations 9,
+    :status :open},
+   :chess/no-position-before-ready
+   {:failing
+    [{:input {},
+      :kind :inductive-step,
+      :law
+      :chess.engine/chess.no-position-before-ready.step.chess.crash.1,
+      :reason :lowering-refused,
+      :status :unsupported,
+      :transition :chess/crash}
+     {:input {},
+      :kind :inductive-step,
+      :law
+      :chess.engine/chess.no-position-before-ready.step.chess.quit.1,
+      :reason :lowering-refused,
+      :status :unsupported,
+      :transition :chess/quit}],
+    :obligations 9,
+    :status :open},
+   :chess/search-needs-position
+   {:failing
+    [{:input {},
+      :kind :inductive-step,
+      :law
+      :chess.engine/chess.search-needs-position.step.chess.crash.1,
+      :reason :lowering-refused,
+      :status :unsupported,
+      :transition :chess/crash}
+     {:input {},
+      :kind :inductive-step,
+      :law :chess.engine/chess.search-needs-position.step.chess.quit.1,
+      :reason :lowering-refused,
+      :status :unsupported,
+      :transition :chess/quit}],
+    :obligations 9,
+    :status :open},
+   :chess/searching-owes-bestmove
+   {:failing
+    [{:input {},
+      :kind :inductive-step,
+      :law
+      :chess.engine/chess.searching-owes-bestmove.step.chess.crash.1,
+      :reason :lowering-refused,
+      :status :unsupported,
+      :transition :chess/crash}
+     {:input {},
+      :kind :inductive-step,
+      :law
+      :chess.engine/chess.searching-owes-bestmove.step.chess.quit.1,
+      :reason :lowering-refused,
+      :status :unsupported,
+      :transition :chess/quit}],
+    :obligations 9,
+    :status :open}}},
+ :laws
+ {:chess/bestmove-owed-only-while-searching
+  {:kind :invariant,
+   :model-checked {:distinct-states 7, :machine :chess/engine},
+   :status :model-checked},
+  :chess/no-position-before-ready
+  {:kind :invariant,
+   :model-checked {:distinct-states 7, :machine :chess/engine},
+   :status :model-checked},
+  :chess/search-ends
+  {:kind :leads-to,
+   :model-checked {:distinct-states 7, :machine :chess/engine},
+   :status :model-checked},
+  :chess/search-needs-position
+  {:kind :invariant,
+   :model-checked {:distinct-states 7, :machine :chess/engine},
+   :status :model-checked},
+  :chess/searching-owes-bestmove
+  {:kind :invariant,
+   :model-checked {:distinct-states 7, :machine :chess/engine},
+   :status :model-checked}},
+ :machines
+ {:chess/engine
+  {:invariants
+   {:chess/bestmove-owed-only-while-searching
+    {:kind :invariant,
+     :model-checked {:distinct-states 7, :machine :chess/engine},
+     :obligations
+     [:chess.engine/chess.bestmove-owed-only-while-searching.init
+      :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.best-move.1
+      :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.crash.1
+      :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.go.1
+      :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.launch.1
+      :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.quit.1
+      :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.ready.1
+      :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.set-position.1
+      :chess.engine/chess.bestmove-owed-only-while-searching.step.chess.stop.1],
+     :status :model-checked},
+    :chess/no-position-before-ready
+    {:kind :invariant,
+     :model-checked {:distinct-states 7, :machine :chess/engine},
+     :obligations
+     [:chess.engine/chess.no-position-before-ready.init
+      :chess.engine/chess.no-position-before-ready.step.chess.best-move.1
+      :chess.engine/chess.no-position-before-ready.step.chess.crash.1
+      :chess.engine/chess.no-position-before-ready.step.chess.go.1
+      :chess.engine/chess.no-position-before-ready.step.chess.launch.1
+      :chess.engine/chess.no-position-before-ready.step.chess.quit.1
+      :chess.engine/chess.no-position-before-ready.step.chess.ready.1
+      :chess.engine/chess.no-position-before-ready.step.chess.set-position.1
+      :chess.engine/chess.no-position-before-ready.step.chess.stop.1],
+     :status :model-checked},
+    :chess/search-needs-position
+    {:kind :invariant,
+     :model-checked {:distinct-states 7, :machine :chess/engine},
+     :obligations
+     [:chess.engine/chess.search-needs-position.init
+      :chess.engine/chess.search-needs-position.step.chess.best-move.1
+      :chess.engine/chess.search-needs-position.step.chess.crash.1
+      :chess.engine/chess.search-needs-position.step.chess.go.1
+      :chess.engine/chess.search-needs-position.step.chess.launch.1
+      :chess.engine/chess.search-needs-position.step.chess.quit.1
+      :chess.engine/chess.search-needs-position.step.chess.ready.1
+      :chess.engine/chess.search-needs-position.step.chess.set-position.1
+      :chess.engine/chess.search-needs-position.step.chess.stop.1],
+     :status :model-checked},
+    :chess/searching-owes-bestmove
+    {:kind :invariant,
+     :model-checked {:distinct-states 7, :machine :chess/engine},
+     :obligations
+     [:chess.engine/chess.searching-owes-bestmove.init
+      :chess.engine/chess.searching-owes-bestmove.step.chess.best-move.1
+      :chess.engine/chess.searching-owes-bestmove.step.chess.crash.1
+      :chess.engine/chess.searching-owes-bestmove.step.chess.go.1
+      :chess.engine/chess.searching-owes-bestmove.step.chess.launch.1
+      :chess.engine/chess.searching-owes-bestmove.step.chess.quit.1
+      :chess.engine/chess.searching-owes-bestmove.step.chess.ready.1
+      :chess.engine/chess.searching-owes-bestmove.step.chess.set-position.1
+      :chess.engine/chess.searching-owes-bestmove.step.chess.stop.1],
+     :status :model-checked}},
+   :liveness
+   {:chess/search-ends
+    {:kind :liveness,
+     :model-checked {:distinct-states 7, :machine :chess/engine},
+     :status :model-checked}}}},
+ :model-checks
+ {:chess/engine
+  {:bounded? false,
+   :distinct-states 7,
+   :laws
+   [:chess/searching-owes-bestmove
+    :chess/bestmove-owed-only-while-searching
+    :chess/search-needs-position
+    :chess/no-position-before-ready
+    :chess/search-ends],
+   :options {:no-deadlock false, :run-local true, :workers 1},
+   :verdict :ok}},
+ :module "chess",
+ :mutants
+ {:chess/engine
+  {:mutants 9,
+   :unjustified
+   [{:dropped
+     [:in [:get [:var :state] :phase] #{:searching :stopping}],
+     :transition :chess/best-move}
+    {:dropped
+     [:in
+      [:get [:var :state] :phase]
+      #{:handshake :idle :searching :stopping}],
+     :transition :chess/crash}
+    {:dropped [:= [:get [:var :state] :phase] :idle],
+     :transition :chess/go}]}},
+ :seeds [],
+ :spec-hash
+ "sha256:f5c3f6d95fe1fbd416cbb9ec855cee9070a8a8d92c3782e3348694fb87df7449",
+ :tools {:recife {:status :ran}},
+ :versions
+ {:ansatz "0.2.715",
+  :hive-ansatz "0.1.4",
+  :hive-domain "0.3.2",
+  :tla-edn "0.33.0"}}

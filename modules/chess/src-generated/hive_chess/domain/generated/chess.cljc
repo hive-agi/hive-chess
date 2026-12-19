@@ -468,6 +468,15 @@
             :satisfies
             ["REQ-UCI-3 nothing but the handshake is sent before readyok"],
             :targets #{:recife :sample :ansatz :stateful}},
+           :search-ends
+           {:kind :leads-to,
+            :params {:state :chess/engine-state},
+            :when
+            [:in [:get [:var :state] :phase] #{:stopping :searching}],
+            :assert [:in [:get [:var :state] :phase] #{:down :idle}],
+            :satisfies
+            ["REQ-UCI-1 a search always ends in exactly one bestmove"],
+            :targets #{:recife}},
            :search-needs-position
            {:kind :invariant,
             :params {:state :chess/engine-state},
@@ -497,7 +506,7 @@
              :chess/bestmove-owed-only-while-searching
              :chess/search-needs-position
              :chess/no-position-before-ready],
-            :liveness [],
+            :liveness [:chess/search-ends],
             :transitions
             #:chess{:best-move
                     {:id :chess/best-move,
@@ -508,6 +517,7 @@
                       [:get [:var :state] :phase]
                       #{:stopping :searching}],
                      :updates {:phase :idle, :bestmove-owed 0},
+                     :fairness :weak,
                      :input-domain [{}]},
                     :crash
                     {:id :chess/crash,
@@ -585,4 +595,5 @@
    :metadata
    {:source :protobuf,
     :proto/files ["chess/v1/chess.proto" "hive/domain/v1/options.proto"],
-    :proto/packages ["chess" "hive.domain.v1"]}})
+    :proto/packages ["chess" "hive.domain.v1"],
+    :proto/services []}})

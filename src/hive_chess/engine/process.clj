@@ -19,11 +19,17 @@
    :limit                {:nodes 800}})
 
 (defn- fire!
-  "Step the session held in the state atom. The refusal, or {:ok state}."
+  "Step the session held in the state atom. The refusal, or {:ok state}.
+  Every step taken is appended to the session's trace, in the shape a trace
+  of the :chess/engine machine has: the transition, its input and the state
+  after it. A refusal changes nothing and is not recorded."
   [state id]
   (let [result (session/fire (:session @state) id)]
-    (when (:ok result)
-      (swap! state assoc :session (:ok result)))
+    (when-let [next-state (:ok result)]
+      (swap! state #(-> %
+                        (assoc :session next-state)
+                        (update :trace (fnil conj [])
+                                {:command id :input {} :state-after next-state}))))
     result))
 
 (defn- send! [state command]
@@ -245,7 +251,9 @@
   and allowed to answer first, so quit does not wait out the search budget;
   the analyse that held it still returns its bestmove. Whatever is already
   gone is cleaned up anyway. A session that had fallen back forgets it: the
-  next one tries the preferred options again."
+  next one tries the preferred options again. The session starts over from
+  the machine's initial state, so the trace recorded so far is closed and the
+  next session records a new one."
   [state lock opts]
   (when (pos? (:busy @state 0))
     (stop-and-settle! state (:stop-timeout-ms opts)))
@@ -266,8 +274,10 @@
   (when-let [^Process process (:process @state)]
     (.destroyForcibly process))
   (swap! state #(-> %
+                    (update :traces (fnil conj [])
+                            {:init session/initial :steps (vec (:trace %))})
                     (dissoc :process :out :queue :declared :busy
-                            :fallback? :fallback-because)
+                            :fallback? :fallback-because :trace)
                     (assoc :session session/initial)))
   {:ok {:engine (:id @state) :phase :down}})
 
@@ -356,3 +366,14 @@
   "The session phase of an engine made by `engine`."
   [^UciProcess engine]
   (session/phase (:session @(:state engine))))
+
+(defn traces
+  "Every session the engine has run, as traces of the :chess/engine machine:
+  {:init initial-state :steps [{:command transition :input {} :state-after
+  state} ...]}, one per session ended by quit!, then the session still open.
+  These are the steps the adapter actually took, in order, so a replay of them
+  on the machine says whether the adapter only ever did what it allows."
+  [^UciProcess engine]
+  (let [{:keys [traces trace]} @(:state engine)]
+    (cond-> (vec traces)
+      (seq trace) (conj {:init session/initial :steps (vec trace)}))))

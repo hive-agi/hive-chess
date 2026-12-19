@@ -5,6 +5,7 @@
  :output-dir "src-generated"
  :domain-id :chess/v1
  :domain-version "0.1.0"
+ :tla true
  :kondo-export {:group "hive-chess"
                 :artifact "chess-domain"
                 :resources-dir "resources"}}

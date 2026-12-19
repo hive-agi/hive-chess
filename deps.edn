@@ -38,14 +38,37 @@
                 org.clojure/test.check {:mvn/version "1.1.3"}}
    :main-opts ["-m" "hive-domain.workspace"]}
 
+  ;; The checkers `prove` binds when they are on the classpath: the Ansatz
+  ;; kernel through hive-ansatz (certificates) and recife through hive-recife
+  ;; (model checks, liveness under the declared fairness). Without them prove
+  ;; records each as unavailable instead of passing. classes/ must exist
+  ;; before the JVM starts: the lowered recife namespace is written there.
+  ;;   mkdir -p classes && clojure -J-Xmx3g -M:domain:prove-tools prove chess
+  :prove-tools
+  {:extra-paths ["classes"]
+   :extra-deps {io.github.hive-agi/hive-ansatz {:mvn/version "0.1.4"}
+                org.replikativ/ansatz {:mvn/version "0.2.715"}
+                io.github.hive-agi/recife {:mvn/version "0.23.1"}
+                io.github.hive-agi/hive-recife {:mvn/version "0.2.1"
+                                               :exclusions [pfeodrippe/recife]}}}
+
   :test
   {:extra-paths ["test" "test/resources"]
    :extra-deps {lambdaisland/kaocha    {:mvn/version "1.91.1392"}
                 org.clojure/test.check {:mvn/version "1.1.3"}
-                io.github.hive-agi/hive-test {:mvn/version "0.5.5"}
+                ;; 0.6.2: hive-test.conformance, the trace replay the engine
+                ;; adapter's recorded sessions are checked with.
+                io.github.hive-agi/hive-test {:mvn/version "0.6.2"}
                 io.github.hive-agi/hive-domain {:mvn/version "0.3.2"}}
    ;; Without :main-opts, `clojure -M:test` starts a REPL and runs no tests.
    :main-opts ["-m" "kaocha.runner"]}
+
+  ;; The evidence run: prove module chess with the conformance of the engine
+  ;; adapter's recorded traces in the bundle, then print the TLA+ module.
+  ;;   mkdir -p classes && clojure -J-Xmx3g -M:test:prove-tools:evidence
+  :evidence
+  {:extra-paths ["dev"]
+   :main-opts ["-m" "hive-chess.dev.evidence"]}
 
   ;; Interactive development: `clojure -M:test:nrepl`. Listed last so its
   ;; main-opts win over :test's.
