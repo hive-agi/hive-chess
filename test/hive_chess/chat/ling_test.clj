@@ -84,6 +84,8 @@
         (is (= "hive-agent" (:spawn_mode p)))
         (is (= "/work" (:cwd p)))
         (is (= "cheap" (:tier p)))
+        (testing "under a parent, which the host requires of every ling"
+          (is (= "coordinator:hive-chess" (:parent p))))
         (is (= {:initial 40} (:turn_budget p)))
         (is (string? (:chat_run_id p)))
         (is (str/starts-with? (:task p) "Why a6?"))

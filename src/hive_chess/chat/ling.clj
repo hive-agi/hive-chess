@@ -52,7 +52,11 @@
    :tier       "cheap"
    :turns      40
    :timeout-ms 600000
-   :poll-ms    1500})
+   :poll-ms    1500
+   ;; The host refuses a ling without a parent. A study's chat is not called
+   ;; from any coordinator window, so its lings hang under a lane of their own;
+   ;; the host makes the coordinator:<session> row on the first spawn.
+   :parent     "coordinator:hive-chess"})
 
 ;; ---------------------------------------------------------------------------
 ;; What the host answers
@@ -119,7 +123,7 @@
 (defn- spawn-params
   "The arguments of `agent spawn` for one turn: a fresh ling with the prompt
   as its task, or one that resumes the run of the turn before."
-  [{:keys [cwd model tier presets turns spawn-mode]} ling run resumed text]
+  [{:keys [cwd model tier presets turns spawn-mode parent]} ling run resumed text]
   (cond-> {:command     "spawn"
            :type        "ling"
            :name        ling
@@ -127,6 +131,7 @@
            :spawn_mode  spawn-mode
            :chat_run_id run
            :turn_budget {:initial turns}}
+    parent        (assoc :parent parent)
     resumed       (assoc :resume {:run_id resumed :prompt text})
     (not resumed) (assoc :task text)
     model         (assoc :model model)
@@ -218,6 +223,7 @@
     :cwd          the working directory of the lings
     :model        the model of the lings; without it :tier routes (default cheap)
     :presets      presets of the lings
+    :parent       the agent the lings work for (default coordinator:hive-chess)
     :turns        the turn budget of one answer (default 40)
     :timeout-ms   how long one answer may take (default ten minutes)
     :poll-ms      how often the host is asked whether the ling ended
