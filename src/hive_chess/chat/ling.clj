@@ -59,9 +59,15 @@
 
 (defn- answered
   "An MCP result of a host tool as {:ok map}, or {:error text}. A text that is
-  not a JSON object is kept under :text; an absent host is an error."
+  not a JSON object is kept under :text; an absent host is an error.
+
+  hive-mcp's consolidated tools answer one content item, {:type \"text\" :text
+  ... :isError ...}, and the MCP layer wraps it in :content only on the wire.
+  Called in process, the item comes bare, so both shapes are read."
   [result]
-  (let [text (get-in result [:content 0 :text])]
+  (let [text (if (string? (:text result))
+               (:text result)
+               (get-in result [:content 0 :text]))]
     (cond
       (not (string? text)) {:error "the host did not answer (is hive-mcp loaded?)"}
       (:isError result)    {:error text}

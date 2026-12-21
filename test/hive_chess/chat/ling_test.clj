@@ -181,6 +181,23 @@
     (is (= "the ling did not finish in time and was stopped" (:message answer)))
     (is (some #(= [:agent {:command "kill" :agent_id (str session "-1")}] %) @calls))))
 
+(defn- bare
+  "An MCP result as hive-mcp's consolidated tools return it in process: one
+  content item, not wrapped in :content."
+  [{:keys [content isError]}]
+  (cond-> (first content) isError (assoc :isError true)))
+
+(deftest the-host-answers-a-bare-content-item
+  (testing "hive-mcp's handle-agent and handle-transcript answer {:type :text :isError}, unwrapped"
+    (let [calls  (atom [])
+          {:keys [agent! transcript!] :as h} (host {:calls calls})
+          agent  (ling/ling-agent (merge h {:dir (temp-dir)
+                                            :agent! (comp bare agent!)
+                                            :transcript! (comp bare transcript!)}))
+          [_ answer heard] (prompted agent "s1" "Why?")]
+      (is (= {:stopReason "end_turn"} answer))
+      (is (= "The answer." (get-in (first heard) [:update :content :text]))))))
+
 (deftest without-a-host-the-agent-says-so
   (testing "the host's tools are soft: absent, they answer an error and nothing throws"
     (is (false? (ling/available?)))
