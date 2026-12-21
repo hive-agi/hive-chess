@@ -19,6 +19,28 @@
 (defn- opened []
   (:ok (game/open {:id "t" :moves ["d4" "d5" "c4" "Nf6" "Nc3" "dxc4" "e4" "Bg4" "f3"]})))
 
+(def prose
+  "An answer an agent gave without backticks."
+  (str "I played the first mainline on the board (6.Nge2 Bc8 7.Ng3 Nc6 8.Be3 e5): ...e5 is "
+       "Black's only freeing attempt. From the 8...e5 position three branches: the engine's "
+       "main line (dxe5 Qxd1+ Rxd1 Nxe5 Bd4 Ng6 Nb5 Bb4+ Kf2 Ba5 h4 h5 Bxc4 ...), and at move "
+       "6 the two equal alternatives, 6.Be3 (c6 g4 Na6 Nh3) and 6.g4 (c6 Be3 b5 g5) — the "
+       "immediate g4-g5 kicks the f6-knight. 6.Nge2 and 7.Ng3 carry the notes."))
+
+(deftest lines-written-in-prose-are-quoted
+  (let [m (lines/marked prose)]
+    (is (clojure.string/includes? m "(`6.Nge2 Bc8 7.Ng3 Nc6 8.Be3 e5`):"))
+    (is (clojure.string/includes? m "`8...e5` position"))
+    (is (clojure.string/includes? m "(`dxe5 Qxd1+ Rxd1 Nxe5 Bd4 Ng6 Nb5 Bb4+ Kf2 Ba5 h4 h5 Bxc4` ...)"))
+    (is (clojure.string/includes? m "`6.Be3` (`c6 g4 Na6 Nh3`)"))
+    (is (clojure.string/includes? m "`6.g4` (`c6 Be3 b5 g5`)"))
+    (testing "prose words, a bare move number and a move without its number stay as they are"
+      (is (clojure.string/includes? m "at move 6 the"))
+      (is (clojure.string/includes? m ": ...e5 is"))
+      (is (clojure.string/includes? m "immediate g4-g5 kicks")))
+    (testing "what is quoted already is left alone"
+      (is (= answer (lines/marked answer))))))
+
 (deftest the-quoted-lines-are-read-with-their-move-numbers
   (let [ls (lines/lines-of answer)]
     (is (= [8 10 10 10] (mapv :at ls)))

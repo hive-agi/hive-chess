@@ -44,15 +44,24 @@
        "any position it has already searched, are answered at once from its deep search; "
        "any other position costs a search of up to twenty seconds, so analyse few of them "
        "and give a time (movetime_ms), not a depth. "
-       "When you explain a move with a line, put the line in the game (do=branch with "
-       "at, moves and a comment, or do=play from where the study stands) so the reader "
-       "can step through it on the board: make every concrete point a branch the reader "
-       "can play, with its comment on the move that makes the point, rather than moves "
-       "written into your answer. "
+       "Your answer is interactive: write every move or line in backticks with its move "
+       "number, `6.Nge2 Bc8 7.Ng3` or `8...e5 9.dxe5 Qxd1+`. Each such quote is played on "
+       "the board as a variation, with its paragraph as the note, and becomes a link the "
+       "reader clicks to see the position. A quote without a number (`Bxc4`) goes on from "
+       "the line quoted before it in the same paragraph. So give every idea its own short "
+       "line: the best move, the tempting mistake and what refutes it, the plan; one "
+       "paragraph per line, saying why. Never do=play to show a line: play moves the game "
+       "itself. "
        "Write what you say about a move on that move (do=note: comment, mark, arrows). "
        "Draw the threats you mention as arrows: green for an idea of the side to move, "
        "red for a threat against it, yellow for a pin, blue for a plan. "
        "Answer the reader in a few sentences; the board shows your notes."))
+
+(def ^:private reminder
+  "What every prompt says again, for a session opened before the brief said it."
+  (str "[answer: quote every line in backticks with its move number, `6.Nge2 Bc8` or "
+       "`8...e5`; each becomes a variation on the board and a link; one short line per "
+       "idea, one paragraph each]"))
 
 (defn- context
   "Where the study stands, as the lines that open every prompt."
@@ -116,7 +125,8 @@
   study stands, then the reader's words."
   [found text fresh?]
   (str (when fresh? (str (brief (:id found)) "\n\n"))
-       (context found) "\n\n"
+       (context found) "\n"
+       reminder "\n\n"
        text))
 
 (defn ask!
@@ -162,8 +172,8 @@
 
                 :else
                 (let [after (or (:ok (ports/study-of studies id)) found)
-                      reply (:reply (:ok answer))
-                      lines (lines/grown (:game after) reply)
+                      lines (lines/grown (:game after) (:reply (:ok answer)))
+                      reply (:text lines)
                       kept  (-> after
                                 (assoc :game (:game lines))
                                 (update :talk into
@@ -171,5 +181,6 @@
                                          {:role "agent" :text reply}]))]
                   (ports/keep-study! studies kept)
                   {:ok (assoc (:ok answer)
+                              :reply reply
                               :state (study/state kept)
                               :refs (:refs lines))})))))))))

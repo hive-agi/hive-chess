@@ -170,7 +170,9 @@
     :run (fn [study _ _] (with-game study (game/forward (:game study))))}
 
    {:name "play"
-    :about "Play moves from where the study stands. A move the game does not hold there opens a branch."
+    :about (str "Move the game itself on from where the study stands, and stand on the last move "
+                "(a move the game does not hold there opens a branch). To show the reader a line, "
+                "use branch: it leaves the game where it is.")
     :schema {"moves" {:type "array" :items {:type "string"} :description "SAN or UCI."}}
     :required ["moves"]
     :run (fn [study args _] (with-game study (game/play (:game study) (:moves args))))}

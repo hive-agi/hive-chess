@@ -256,7 +256,7 @@
     (testing "the session is opened with the study's id and the brief"
       (let [[_ meta] (first @log)]
         (is (= "s1" (get meta chat/study-key)))
-        (is (str/includes? (get meta chat/brief-key) "do=branch"))))
+        (is (str/includes? (get meta chat/brief-key) "in backticks with its move number"))))
     (testing "the first prompt carries the brief, where the study stands, and the question"
       (let [[_ session text] (second @log)]
         (is (= "agent-1" session))
