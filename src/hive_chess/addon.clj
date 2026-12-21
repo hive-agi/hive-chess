@@ -16,6 +16,7 @@
             [hive-chess.base.store :as store]
             [hive-chess.chat.ling :as ling]
             [hive-chess.engine.process :as process]
+            [hive-chess.engine.shared :as shared]
             [hive-chess.ports :as ports]
             [hive-chess.study.store :as study-store]
             [hive-chess.tools :as tools]
@@ -98,8 +99,16 @@
                 (locking engines
                   (if-let [made (get @engines key)]
                     {:ok made}
-                    (let [made (process/engine (cond-> (update chosen :options merge overlay)
-                                                 fallback (assoc :fallback fallback)))]
+                    (let [own    (process/engine (cond-> (update chosen :options merge overlay)
+                                                   fallback (assoc :fallback fallback)))
+                          ;; With a board window, its engine and this one share
+                          ;; the GPU as under a mutex (hive-chess.engine.shared).
+                          socket (:control-socket (:opts (:view @state)))
+                          made   (if (and socket (not (false? (:share-gpu settings))))
+                                   (shared/shared own
+                                                  (fn [call args] (control/call! socket call args))
+                                                  (or (:gpu-sharing settings) {}))
+                                   own)]
                       (swap! engines assoc key made)
                       {:ok made})))))))))))
 
@@ -113,7 +122,7 @@
       (let [listed  (ports/engine-specs catalog)
             known   (if (:error listed) [] (mapv :id (:ok listed)))
             created (if engines @engines {})
-            phases  (into {} (map (fn [[id e]] [id (process/phase e)]) created))
+            phases  (into {} (map (fn [[id e]] [id (process/phase (shared/underlying e))]) created))
             live    (filter #{:idle :searching :stopping} (vals phases))]
         {:status (if (and (seq known) (seq live)) :ok :degraded)
          :details {:initialized? true

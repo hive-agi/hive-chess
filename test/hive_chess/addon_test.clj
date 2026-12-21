@@ -26,7 +26,11 @@
                            :out-dir (str (System/getProperty "java.io.tmpdir"))
                            :studies-dir (str (System/getProperty "java.io.tmpdir")
                                              "/hive-chess-addon-studies-" (System/nanoTime))
-                           :board-events false}))
+                           :board-events false
+                           ;; Nor its control socket: an analyse shares the GPU with
+                           ;; the window behind it, and would pause a real one.
+                           :control-socket (str (System/getProperty "java.io.tmpdir")
+                                                "/hive-chess-no-window-" (System/nanoTime) ".sock")}))
 
 (deftest addon-ctor-answers-an-addon
   (let [a (ctor)]
