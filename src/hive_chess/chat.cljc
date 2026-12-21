@@ -18,6 +18,7 @@
   The agent changes the study while the turn runs, so the study is read again
   after the turn before the talk is written on it."
   (:require [clojure.string :as str]
+            [hive-chess.chat.lines :as lines]
             [hive-chess.ports :as ports]
             [hive-chess.study :as study]
             [propolis.acp.v1.ports :as acp]
@@ -122,8 +123,10 @@
   "Ask the agent about the study `id`. `env` carries the :agent (a value
   satisfying the ACP session and prompt ports), optionally :on-update (a
   function of every session update) and :cwd. Answers
-    {:ok {:reply text :stop-reason reason :state state-of-the-study}}
-  The study is kept with the question and the answer added to its talk. A
+    {:ok {:reply text :stop-reason reason :state state-of-the-study
+          :refs {quoted-line place-key}}}
+  The study is kept with the question and the answer added to its talk, and
+  every line the answer quotes added to its tree (hive-chess.chat.lines). A
   host without an agent, an unknown study and an agent's refusal are refusals."
   [studies id text env]
   (let [agent (:agent env)
@@ -159,8 +162,14 @@
 
                 :else
                 (let [after (or (:ok (ports/study-of studies id)) found)
-                      kept  (update after :talk into
-                                    [{:role "reader" :text (str text)}
-                                     {:role "agent" :text (:reply (:ok answer))}])]
+                      reply (:reply (:ok answer))
+                      lines (lines/grown (:game after) reply)
+                      kept  (-> after
+                                (assoc :game (:game lines))
+                                (update :talk into
+                                        [{:role "reader" :text (str text)}
+                                         {:role "agent" :text reply}]))]
                   (ports/keep-study! studies kept)
-                  {:ok (assoc (:ok answer) :state (study/state kept))})))))))))
+                  {:ok (assoc (:ok answer)
+                              :state (study/state kept)
+                              :refs (:refs lines))})))))))))

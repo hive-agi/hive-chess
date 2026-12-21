@@ -162,13 +162,14 @@
   argument, after the comments (an empty object when there are none); a fork
   that knows only three arguments drops it and shows the mainline as before.
   Without any of the three this is `load-args`."
-  [{:keys [pgn at comments notes cursor say]}]
+  [{:keys [pgn at comments notes cursor say refs]}]
   (if (or (seq notes) cursor say)
     (conj (if (seq comments) (load-args pgn at comments) [pgn (or at -1) "{}"])
           (json/write-str (cond-> {}
                             (seq notes) (assoc :notes notes)
                             cursor      (assoc :cursor cursor)
-                            say         (assoc :say (str say)))))
+                            say         (assoc :say (str say))
+                            (seq refs)  (assoc :refs refs))))
     (load-args pgn at comments)))
 
 (defn- open-window

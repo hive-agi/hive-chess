@@ -91,7 +91,9 @@
           (let [after (:ok (ports/study-of studies id))
                 reply (:reply (:ok answer))]
             (if view
-              (ports/show! view (assoc (game/document (:game after)) :say reply))
+              (ports/show! view (assoc (game/document (:game after))
+                                       :say reply
+                                       :refs (:refs (:ok answer))))
               (tell "say" [reply]))))))))
 
 (defn- threats!
