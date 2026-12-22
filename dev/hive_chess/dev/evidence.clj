@@ -5,7 +5,7 @@
   through recife, and write the evidence bundle with the conformance result in
   it. Then print the machine as a TLA+ module and TLC config.
 
-    mkdir -p classes && clojure -J-Xmx3g -M:test:prove-tools:evidence
+    mkdir -p classes && clojure -J-Xmx3g -M:test:conformance:prove-tools:evidence
 
   Exits 0 only when the bundle's verdict is :verified, as `-M:domain prove`."
   (:require [clojure.java.io :as io]

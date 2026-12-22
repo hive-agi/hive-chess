@@ -86,11 +86,14 @@ jobs:
       - name: Resolve declared classpath
         run: |
           clojure -P
-          clojure -P -M:test:prove-tools:evidence
+          clojure -P -M:test:conformance:prove-tools:evidence
           clojure -P -M:domain
 
       - name: Test
-        run: clojure -J-Xmx3g -M:test
+        run: |
+          set -euo pipefail
+          clojure -J-Xmx3g -M:test
+          clojure -J-Xmx3g -M:test:conformance
 
       # The spec is regenerated from chess.proto and must match what is
       # committed: a proto edit without its regeneration fails here.
@@ -104,7 +107,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p classes
-          clojure -J-Xmx3g -M:test:prove-tools:evidence
+          clojure -J-Xmx3g -M:test:conformance:prove-tools:evidence
           if ! git diff --quiet -- modules/chess/src-generated; then
             echo "evidence drifted from the committed bundle:"
             git --no-pager diff --stat -- modules/chess/src-generated

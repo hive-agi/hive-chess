@@ -22,12 +22,11 @@
   ;; through the ACP ports of propolis (new-session, prompt), and offers its
   ;; own verbs as an MCP tool catalog. Protocols and tables only (clojure +
   ;; malli), so the portable core may use it.
-  io.github.hive-agi/propolis   {:mvn/version "0.1.3"}
+  io.github.hive-agi/propolis   {:mvn/version "0.1.3"}}
 
-  ;; The engine session steps the :chess/engine machine of the generated
-  ;; DomainSpec through hive-domain.transition.
-  io.github.hive-agi/hive-domain {:mvn/version "0.3.2"}}
-
+ ;; hive-domain and the hive-gitea repository are not public. Only the
+ ;; maintainers' aliases need them (:domain, :conformance, :evidence); the
+ ;; library, `clojure -M:test` and :nrepl resolve from Clojars and Central.
  :aliases
  {;; Every DomainSpec task runs through this alias: gen, verify, check, tla,
   ;; prove. Modules are discovered from their domain-gen.edn. hive-domain is
@@ -56,16 +55,22 @@
   {:extra-paths ["test" "test/resources"]
    :extra-deps {lambdaisland/kaocha    {:mvn/version "1.91.1392"}
                 org.clojure/test.check {:mvn/version "1.1.3"}
-                ;; 0.6.2: hive-test.conformance, the trace replay the engine
-                ;; adapter's recorded sessions are checked with.
-                io.github.hive-agi/hive-test {:mvn/version "0.6.2"}
-                io.github.hive-agi/hive-domain {:mvn/version "0.3.2"}}
+                io.github.hive-agi/hive-test {:mvn/version "0.6.2"}}
    ;; Without :main-opts, `clojure -M:test` starts a REPL and runs no tests.
    :main-opts ["-m" "kaocha.runner"]}
 
+  ;; The engine session held to the generator: its steps against
+  ;; hive-domain.transition, and the adapter's recorded traces replayed on the
+  ;; compiled machine (hive-test.conformance).
+  ;;   clojure -M:test:conformance
+  :conformance
+  {:extra-paths ["test-conformance"]
+   :extra-deps {io.github.hive-agi/hive-domain {:mvn/version "0.3.2"}}
+   :main-opts ["-m" "kaocha.runner" "--config-file" "conformance.edn"]}
+
   ;; The evidence run: prove module chess with the conformance of the engine
   ;; adapter's recorded traces in the bundle, then print the TLA+ module.
-  ;;   mkdir -p classes && clojure -J-Xmx3g -M:test:prove-tools:evidence
+  ;;   mkdir -p classes && clojure -J-Xmx3g -M:test:conformance:prove-tools:evidence
   :evidence
   {:extra-paths ["dev"]
    :main-opts ["-m" "hive-chess.dev.evidence"]}
