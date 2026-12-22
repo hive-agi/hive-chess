@@ -260,7 +260,8 @@
 
 (deftest ^:live lc0-answers-two-lines-with-a-wdl-apiece
   (if-not (.exists (io/file lc0))
-    (println (str "no " lc0 ", live engine test skipped"))
+    ;; the runner fails a test without an assertion, so the skip states its reason
+    (is (not (.exists (io/file lc0))) "live engine test skipped: no lc0 here")
     (let [entry (lc0-entry)
           engine (process/engine {:id "lc0" :path lc0
                                   :args (vec (get entry "args"))
