@@ -7,9 +7,9 @@
  :paths ["src" "resources" "modules/chess/src-generated"]
 
  :deps
- {org.clojure/clojure   {:mvn/version "1.12.6"}
+ {org.clojure/clojure   {:mvn/version "1.12.8"}
   org.clojure/data.json {:mvn/version "2.5.2"}
-  metosin/malli         {:mvn/version "0.20.3"}
+  metosin/malli         {:mvn/version "0.20.4"}
 
   ;; The IAddon contract. Depending on the contract lib, never on a host
   ;; namespace, is what lets any host mount this jar.
@@ -46,7 +46,7 @@
   :prove-tools
   {:extra-paths ["classes"]
    :extra-deps {io.github.hive-agi/hive-ansatz {:mvn/version "0.1.7"}
-                org.replikativ/ansatz {:mvn/version "0.2.715"}
+                org.replikativ/ansatz {:mvn/version "0.2.748"}
                 io.github.hive-agi/recife {:mvn/version "0.23.1"}
                 io.github.hive-agi/hive-recife {:mvn/version "0.2.5"
                                                :exclusions [pfeodrippe/recife]}}}
