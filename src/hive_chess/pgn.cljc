@@ -420,17 +420,13 @@
               inside
               (recur (rest nodes) (:position (:ok played)) (inc ply)))))))))
 
-(defn parse
-  "The game a PGN text describes:
-    {:ok {:headers {tag value} :fen start-fen-or-nil :tree tree :result result}}
-  where the tree is exactly what render takes. A malformed text answers
-  {:error :chess/invalid-pgn :token index :problem text} and an illegal move
-  {:error :chess/illegal-move-in-pgn :ply n :san text :path [variation-index ...]};
-  nothing throws.
-
-  Every line is replayed with hive-chess.san/line from the start position (the
-  FEN tag, else the initial position); a variation is replayed from the
-  position before the move it replaces."
+(defn parse-tree
+  "The game a PGN text describes, read but NOT replayed:
+    {:ok {:headers {tag value} :fen start-fen-or-nil :tree tree :result result
+          :position start-position}}
+  or the refusal of a malformed text or of its FEN tag. The moves are not
+  checked against the rules: `parse` does that, and a reader that replays the
+  mainline itself (hive-chess.base) need not pay for it twice."
   [text]
   (let [tokens (tokenize (str text))]
     (if (:error tokens)
@@ -449,10 +445,35 @@
                         start      (fen/parse (or start-text fen/startpos))]
                     (if (:error start)
                       (assoc start :token (:at (first (filter #(= "FEN" (:name %)) (:ok tokens)))))
-                      (let [played (check-line (:ok start) (:nodes (:ok line)) [])]
-                        (if (:error played)
-                          played
-                          {:ok {:headers headers
-                                :fen     start-text
-                                :tree    (:nodes (:ok line))
-                                :result  (:ok tail)}})))))))))))))
+                      {:ok {:headers  headers
+                            :fen      start-text
+                            :tree     (:nodes (:ok line))
+                            :result   (:ok tail)
+                            :position (:ok start)}})))))))))))
+
+(defn check-tree
+  "Replay every line of a parsed `tree` from `position`: {:ok final-position}
+  or the refusal {:error :chess/illegal-move-in-pgn :ply :san :path ...} of
+  the first move the rules refuse."
+  [position tree]
+  (check-line position tree []))
+
+(defn parse
+  "The game a PGN text describes:
+    {:ok {:headers {tag value} :fen start-fen-or-nil :tree tree :result result}}
+  where the tree is exactly what render takes. A malformed text answers
+  {:error :chess/invalid-pgn :token index :problem text} and an illegal move
+  {:error :chess/illegal-move-in-pgn :ply n :san text :path [variation-index ...]};
+  nothing throws.
+
+  Every line is replayed with hive-chess.san/line from the start position (the
+  FEN tag, else the initial position); a variation is replayed from the
+  position before the move it replaces."
+  [text]
+  (let [read (parse-tree text)]
+    (if (:error read)
+      read
+      (let [played (check-tree (:position (:ok read)) (:tree (:ok read)))]
+        (if (:error played)
+          played
+          {:ok (dissoc (:ok read) :position)})))))

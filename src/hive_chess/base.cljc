@@ -7,10 +7,10 @@
   only carries these records to disk and back. A game record is
     {:id :source :headers :result :start :plies :sans :keys :pgn}
   where :keys holds the position key before every ply and after the last one,
-  so a game of n plies has n+1 of them. A position key is the first four FEN
-  fields of a position (placement, side, castling, en passant): the four that
-  say which position it is, without the move counters that differ between two
-  move orders reaching it."
+  so a game of n plies has n+1 of them. A position key is a 64-bit hash of
+  the four things that say which position it is (placement, side, castling,
+  usable en passant square), without the move counters that differ between
+  two move orders reaching it; see position-key and key-version."
   (:require [clojure.string :as str]
             [hive-chess.board :as board]
             [hive-chess.fen :as fen]
@@ -78,38 +78,119 @@
 
 (defn- reachable-ep?
   "True when the en passant square is one a pawn of the side to move can
-  actually capture onto. Two move orders that reach one position differ in
-  their FEN only by such a square, so it is dropped when nobody can use it."
+  actually capture onto: a pawn of that side stands on a file next to the
+  square, on the rank behind it. Two move orders that reach one position
+  differ only by such a square, so it is dropped when nobody can use it.
+  (Before key-version 2 this was tested on the wrong squares and never held,
+  so every key dropped the square.)"
   [{:keys [board turn ep]}]
   (boolean
    (when ep
      (let [pawn (if (= :w turn) "P" "p")]
-       (some #(when-let [from (capture-of ep turn)]
-                (when (and (= from %) (= pawn (nth board from))) true))
-             [(dec ep) (inc ep)])))))
+       (some (fn [beside]
+               (when (= (board/rank-of beside) (board/rank-of ep))
+                 (when-let [from (capture-of beside turn)]
+                   (= pawn (nth board from)))))
+             (filter #(<= 0 % 63) [(dec ep) (inc ep)]))))))
 
-(defn position-key
-  "Which position this is, for comparing positions across games: the first
-  four FEN fields, with an en passant square no pawn can use written as `-`."
+(def key-version
+  "The kind of position key a record's :keys hold. A cached record of another
+  version is re-derived from its PGN (version 1 was the four-field FEN
+  string; 2 is the 64-bit Zobrist hash below)."
+  2)
+
+(defn- longs-vec
+  "`xs` as a vector of primitive longs where the host has one."
+  [xs]
+  #?(:clj (into (vector-of :long) xs) :cljs (vec xs)))
+
+#?(:clj
+   (defn- mix64
+     "The splitmix64 finalizer: a well-spread 64-bit value for `z`."
+     ^long [^long z]
+     (let [z (unchecked-multiply (bit-xor z (unsigned-bit-shift-right z 30))
+                                 -4658895280553007687)
+           z (unchecked-multiply (bit-xor z (unsigned-bit-shift-right z 27))
+                                 -7723592293110705685)]
+       (bit-xor z (unsigned-bit-shift-right z 31)))))
+
+#?(:clj
+   (def ^:private zobrist
+     "The random 64-bit words of the key: 12 pieces x 64 squares, then the
+     side to move, the four castling rights and the eight en passant files.
+     Fixed (a seeded splitmix64 stream), so a key means the same in every
+     run and in every cached record."
+     (let [table (long-array 781)]
+       (dotimes [i 781]
+         (aset table i (mix64 (unchecked-multiply (inc i) -7046029254386353131))))
+       table)))
+
+(def ^:private piece-index
+  {"P" 0 "N" 1 "B" 2 "R" 3 "Q" 4 "K" 5 "p" 6 "n" 7 "b" 8 "r" 9 "q" 10 "k" 11})
+
+(def ^:private castling-index {"K" 769 "Q" 770 "k" 771 "q" 772})
+
+(defn- fen-key
+  "The four-field FEN key: placement, side, castling, en passant (written
+  `-` when no pawn can use it)."
   [position]
   (let [fields (take 4 (split-on-space (fen/emit position)))]
     (str/join " " (if (reachable-ep? position)
                     fields
                     (concat (take 3 fields) ["-"])))))
 
+(defn position-key
+  "Which position this is, for comparing positions across games: a 64-bit
+  Zobrist hash of the four things that make two positions one, the
+  placement, the side to move, the castling rights and the en passant square
+  when a pawn of the side to move can actually capture onto it (the move
+  counters are left out, so two move orders reaching one position share a
+  key). Two different positions collide with probability about 2^-64 per
+  pair: for the 1.3 million positions of 16,000 games, about 5 in 10^8 for
+  any collision at all, which is negligible for a study base."
+  [{:keys [board turn castling ep] :as position}]
+  #?(:clj
+     (let [z (longs zobrist)
+           placed (loop [sq 0 h 0]
+                    (if (= 64 sq)
+                      h
+                      (let [piece (nth board sq)]
+                        (recur (inc sq)
+                               (if piece
+                                 (bit-xor h (aget z (+ (* 64 (long (piece-index piece))) sq)))
+                                 h)))))
+           sided  (if (= :b turn) (bit-xor placed (aget z 768)) placed)
+           rights (reduce (fn [h right] (bit-xor (long h) (aget z (long (castling-index right)))))
+                          sided castling)]
+       (if (reachable-ep? position)
+         (bit-xor (long rights) (aget z (+ 773 (long (board/file-of ep)))))
+         rights))
+     :cljs (fen-key position)))
+
+(defn- intern-san
+  "One shared copy of a SAN text: a base of thousands of games holds only a
+  few thousand distinct moves."
+  [text]
+  #?(:clj (.intern ^String text) :cljs text))
+
 (defn- mainline-keys
-  "The position key before every ply of `sans` played from `position`, and the
-  one after the last ply: {:ok keys}, or a refusal when a ply does not play."
+  "The SANs of `sans` as the rules write them, and the position key before
+  every ply and after the last one, played from `position` in one pass:
+  {:ok {:sans [..] :keys [..]}}, or a refusal naming the ply that does not
+  play. Each SAN is resolved by the piece and square it names, never by the
+  full move list."
   [position sans]
-  (loop [position position sans sans acc [(position-key position)]]
-    (if (empty? sans)
-      {:ok (vec acc)}
-      (let [played (san/line position [(first sans)])]
-        (if (:error played)
-          (assoc played :ply (- (count acc) 1))
-          (recur (get-in played [:ok :position])
-                 (rest sans)
-                 (conj acc (position-key (get-in played [:ok :position])))))))))
+  (loop [position position sans (seq sans) out [] keys [(position-key position)]]
+    (if (nil? sans)
+      {:ok {:sans out :keys (longs-vec keys)}}
+      (let [text (first sans)
+            move (san/read-move position text)]
+        (if (nil? move)
+          {:error :chess/illegal-move-in-pgn :ply (count out) :san text :path []
+           :fen (fen/emit position)}
+          (let [after (board/apply-move position move)]
+            (recur after (next sans) (conj out (intern-san text))
+                   (conj keys (position-key after)))))))))
 
 (defn- mainline
   "The SAN of a parsed mainline. The tree a parse answers with IS the
@@ -127,32 +208,54 @@
   [headers]
   (fen/parse (or (get headers "FEN") fen/startpos)))
 
+(defn- branched?
+  "True when some node of the mainline carries a variation."
+  [tree]
+  (boolean (some #(seq (:variations %)) tree)))
+
 (defn game-record
-  "The record of one game: {:ok record}, or the refusal of pgn/parse (or of
-  the game's FEN tag or of an illegal ply) with the game's `index` in the dump
-  when one is given. Only the mainline is read; variations are ignored."
+  "The record of one game: {:ok record}, or the refusal of the PGN (malformed,
+  a bad FEN tag, or an illegal ply) with the game's `index` in the dump when
+  one is given. Only the mainline is kept; a game with variations still has
+  them checked against the rules, as pgn/parse would.
+
+  The text is read once (pgn/parse-tree) and the mainline replayed once,
+  giving the keys on the way, instead of a full parse and a second replay.
+  The record's :keys are 64-bit position keys (see position-key) and its
+  :sans interned strings; :key-version says which kind of key it holds."
   ([id source text] (game-record id source text nil))
   ([id source text index]
-   (let [parsed (pgn/parse text)]
+   (let [parsed (pgn/parse-tree text)]
      (if (:error parsed)
        (with-index parsed index)
-       (let [{:keys [headers tree result fen]} (:ok parsed)
-             start (start-position headers)]
-         (if (:error start)
-           (with-index start index)
-           (let [sans (mainline tree)
-                 keys (mainline-keys (:ok start) sans)]
-             (if (:error keys)
-               (with-index (:error keys) index)
-               {:ok {:id      id
-                     :source  source
-                     :headers headers
-                     :result  (or result "*")
-                     :start   fen
-                     :plies   (count sans)
-                     :sans    sans
-                     :keys    (:ok keys)
-                     :pgn     (str text)}}))))))))
+       (let [{:keys [headers tree result fen position]} (:ok parsed)
+             checked (when (branched? tree) (pgn/check-tree position tree))]
+         (if (:error checked)
+           (with-index checked index)
+           (let [played (mainline-keys position (mainline tree))]
+             (if (:error played)
+               (with-index played index)
+               (let [{:keys [sans keys]} (:ok played)]
+                 {:ok {:id          id
+                       :source      source
+                       :headers     headers
+                       :result      (or result "*")
+                       :start       fen
+                       :plies       (count sans)
+                       :sans        sans
+                       :keys        keys
+                       :key-version key-version
+                       :pgn         (str text)}})))))))))
+
+(defn compact
+  "`record` as the base keeps it in memory and in its record cache: without
+  the PGN text, the keys a primitive long vector, the SANs interned and
+  the headers a plain map. A record of either shape answers every search."
+  [record]
+  (-> (dissoc record :pgn)
+      (update :headers #(into {} %))
+      (update :sans #(into [] (map intern-san) %))
+      (update :keys longs-vec)))
 
 (defn summary
   "What a game is, for a list: who played, how it ended, when, where and in
@@ -173,26 +276,115 @@
   {"1-0" :white "0-1" :black "1/2-1/2" :draw})
 
 (defn- count-move
-  "One game's move out of one position, counted under the game's result."
-  [index key san outcome id]
-  (update-in index [key san]
-             (fn [cell]
-               (let [cell (or cell {:games [] :white 0 :draw 0 :black 0})]
-                 (cond-> (update cell outcome inc)
-                   (not (some #{id} (:games cell))) (update :games conj id))))))
+  "One game's move out of one position, counted under the game's result, in
+  the cells {san {:games [ids] :white n :draw n :black n}} of that position."
+  [cells san outcome id]
+  (update cells san
+          (fn [cell]
+            (let [cell (or cell {:games [] :white 0 :draw 0 :black 0})]
+              (cond-> (update cell outcome inc)
+                (not (some #{id} (:games cell))) (update :games conj id))))))
+
+(def ^:private outcome-code {:white 0 :draw 1 :black 2})
+(def ^:private code-outcome [:white :draw :black])
+
+(defn- posting
+  "One ply of the index, packed in a long: the game's ordinal in the index's
+  :ids, the move's ordinal in its :sans table, and the game's outcome."
+  [game san outcome]
+  (+ (* game 4194304) (* san 4) (outcome-code outcome)))
+
+(defn- posting-game [p] (quot p 4194304))
+(defn- posting-san [p] (quot (mod p 4194304) 4))
+(defn- posting-outcome [p] (code-outcome (mod p 4)))
+
+(defn- entry-order
+  "Index entries [key posting] sort by key, then posting: by game in import
+  order, then by move."
+  [[ka pa] [kb pb]]
+  (let [by-key (compare ka kb)]
+    (if (zero? by-key) (compare pa pb) by-key)))
+
+(defn- merged
+  "The two sorted entry sequences as one: the old index's [keys postings]
+  and the new entries, already sorted."
+  [old-keys old-postings fresh]
+  (let [n (count old-keys)]
+    (loop [i 0 fresh (seq fresh) ks (transient []) ps (transient [])]
+      (let [old   (when (< i n) [(nth old-keys i) (nth old-postings i)])
+            new   (first fresh)
+            take-old? (and old (or (nil? new) (neg? (entry-order old new))))]
+        (cond
+          take-old? (recur (inc i) fresh (conj! ks (first old)) (conj! ps (second old)))
+          new       (recur i (next fresh) (conj! ks (first new)) (conj! ps (second new)))
+          :else     [(longs-vec (persistent! ks)) (longs-vec (persistent! ps))])))))
+
+(def empty-index
+  "The index of no games."
+  {:ids [] :sans [] :keys (longs-vec []) :postings (longs-vec [])})
+
+(defn index-into
+  "`index` with `records` added: (index-into (index a) b) is (index (concat a
+  b)). Only the new records are read: their plies are sorted and merged into
+  the index's sorted arrays.
+
+  The index is flat, so that a base of thousands of games stays small: :ids
+  the game ids in import order, :sans the distinct moves in order of first
+  appearance, and two parallel sorted vectors of longs, :keys the position
+  key before a ply and :postings that ply's game, move and outcome. The
+  index holds game ids, never records; `cells` reads one position back."
+  [index records]
+  (let [{:keys [ids sans]} (or index empty-index)
+        san-of (zipmap sans (range))
+        step   (fn [[san-of sans entries game] {:keys [keys result] :as record}]
+                 (let [outcome (get outcomes result :draw)]
+                   (loop [plies (map vector keys (:sans record)) san-of san-of sans sans
+                          entries entries]
+                     (if-let [[key san] (first plies)]
+                       (let [known (get san-of san)
+                             code  (or known (count sans))]
+                         (recur (rest plies)
+                                (if known san-of (assoc san-of san code))
+                                (if known sans (conj sans san))
+                                (conj entries [key (posting game code outcome)])))
+                       [san-of sans entries (inc game)]))))
+        [_ sans entries _] (reduce step [san-of sans [] (count ids)] records)
+        [ks ps] (merged (:keys index empty-index) (:postings index empty-index)
+                        (sort entry-order entries))]
+    {:ids      (into ids (map :id) records)
+     :sans     sans
+     :keys     ks
+     :postings ps}))
 
 (defn index
-  "The index of `records`: {position-key {san {:games [ids] :white n :draw n
-  :black n}}}. Each move a game played is counted under the game's result, in
-  the position it was played from."
+  "The index of `records` (see index-into): each move a game played is
+  counted under the game's result, in the position it was played from."
   [records]
-  (reduce (fn [index {:keys [id keys sans result]}]
-            (let [outcome (get outcomes result :draw)]
-              (reduce (fn [index [key san]] (count-move index key san outcome id))
-                      index
-                      (map vector keys sans))))
-          {}
-          records))
+  (index-into empty-index records))
+
+(defn- first-at-least
+  "The first position in the sorted `keys` holding `key` or more."
+  [keys key]
+  (loop [lo 0 hi (count keys)]
+    (if (< lo hi)
+      (let [mid (quot (+ lo hi) 2)]
+        (if (neg? (compare (nth keys mid) key))
+          (recur (inc mid) hi)
+          (recur lo mid)))
+      lo)))
+
+(defn cells
+  "What the index says was played from the position `key`:
+  {san {:games [ids] :white n :draw n :black n}}, the games in import order;
+  empty when no game reached it."
+  [{:keys [ids sans keys postings]} key]
+  (loop [i (first-at-least keys key) found {}]
+    (if (and (< i (count keys)) (= key (nth keys i)))
+      (let [p (nth postings i)]
+        (recur (inc i)
+               (count-move found (nth sans (posting-san p)) (posting-outcome p)
+                           (nth ids (posting-game p)))))
+      found)))
 
 (defn- score
   "The white points of a move, as a percentage of its games: 100 per White
@@ -207,7 +399,10 @@
   "The summary of each of the ids, in the order given, dropping an id the
   records do not hold."
   [records ids]
-  (let [by-id (into {} (map (juxt :id summary)) records)]
+  (let [wanted (set ids)
+        by-id  (into {} (comp (filter #(contains? wanted (:id %)))
+                              (map (juxt :id summary)))
+                     records)]
     (vec (keep by-id ids))))
 
 (defn explore
@@ -225,7 +420,7 @@
                         :score (score {:white white :draw draw :black black})
                         :games (games-by-id records (take 5 games))})
                      (sort-by (fn [[_ counts]] (- (count (:games counts))))
-                              (seq (get index key {}))))]
+                              (seq (cells index key))))]
     {:ok {:total (reduce + (map :count ranked)) :moves ranked}}))
 
 (def ^:private summary-limit

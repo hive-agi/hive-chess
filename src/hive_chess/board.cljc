@@ -256,6 +256,84 @@
      :halfmove (if (or capture (= "p" kind)) 0 (inc halfmove))
      :fullmove (if (= :b turn) (inc fullmove) fullmove)}))
 
+(defn pseudo-legal?
+  "True when [from to promo] is a move the piece on `from` could make: the
+  square is that side's piece and the target is one of its pseudo moves, a
+  castle included. King safety is not asked."
+  [{:keys [board turn] :as pos} [from to :as move]]
+  (boolean
+   (when (and from to (= (piece-of turn (kind-of (nth board from)))
+                         (nth board from)))
+     (or (some #{move} (piece-moves pos turn from))
+         (and (= "k" (kind-of (nth board from)))
+              (some (fn [[_ {:keys [king]}]] (= [from to] king))
+                    castles))))))
+
+(defn legal?
+  "True when the internal move [from to promo] leaves the mover's own king
+  safe, so that a move generator or a SAN reader may accept it."
+  [pos [from :as move]]
+  (let [turn  (:turn pos)
+        board (board-after pos move)]
+    (not (attacked? board (king-square board turn) (other turn)))))
+
+(defn- first-pieces
+  "The square of the first piece on each of `squares` (the rays of a target
+  square), one per ray: the only places a slider could reach the target from."
+  [board squares]
+  (keep #(first (filter (fn [sq] (some? (nth board sq))) %)) squares))
+
+(defn- push-backs
+  "The squares a pawn of `color` could have pushed onto `to` from: one and two
+  ranks behind it."
+  [color to]
+  (let [dir (if (= :w color) -8 8)]
+    (remove nil? [(when (< -1 (+ to dir) 64) (+ to dir))
+                  (when (< -1 (+ to (* 2 dir)) 64) (+ to (* 2 dir)))])))
+
+(defn- diag-backs
+  "The squares a pawn of `color` could have captured onto `to` from."
+  [color to]
+  (let [dir (if (= :w color) -8 8)]
+    (keep (fn [df] (let [from (+ to df dir)]
+                     (when (and (< -1 from 64)
+                                (= (file-of from) (+ (file-of to) df)))
+                       from)))
+          [-1 1])))
+
+(defn- board-file [sq] (mod sq 8))
+
+(defn- castle-king-squares
+  "The king squares a castling move onto `to` starts from."
+  [to]
+  (keep (fn [[_ {:keys [king]}]] (when (= to (second king)) (first king))) castles))
+
+(defn attacker-squares
+  "The squares from which a piece of `kind` of `color` could move onto `to`.
+  A superset of the real attackers: the caller still tests the moves."
+  [board color kind to]
+  (case kind
+    "p" (concat (diag-backs color to) (push-backs color to))
+    "n" (nth knight-targets to)
+    "k" (concat (nth king-targets to) (castle-king-squares to))
+    "b" (first-pieces board (nth bishop-rays to))
+    "r" (first-pieces board (nth rook-rays to))
+    "q" (first-pieces board (concat (nth bishop-rays to) (nth rook-rays to)))))
+
+(defn moves-of-kind-to
+  "The legal moves of the side to move whose piece is of `kind` and whose
+  target square is `to`. Only pieces of that kind are looked at and only the
+  squares `to` is reached from, instead of the whole move list of the
+  position: this is how a SAN reader finds the one move a text names. Each
+  promotion is its own move, and the legality check runs only on those."
+  [{:keys [board turn] :as pos} kind to]
+  (let [piece (piece-of turn kind)]
+    (filterv #(legal? pos %)
+             (mapcat (fn [from]
+                       (when (= piece (nth board from))
+                         (filter (fn [[_ t]] (= t to)) (piece-moves pos turn from))))
+                     (distinct (attacker-squares board turn kind to))))))
+
 (defn moves
   "The legal moves of the side to move, as internal [from to promo] vectors."
   [{:keys [turn] :as pos}]
