@@ -129,6 +129,7 @@ service Engine {
   rpc Go(NoInput) returns (EngineState) {
     option (hive.domain.v1.guard) = "[:and [:= [:get [:var :state] :phase] :idle] [:= [:get [:var :state] :position-set] true]]";
     option (hive.domain.v1.updates) = "{:phase :searching, :bestmove-owed 1}";
+    option (hive.domain.v1.method_law) = "{:id :chess/go-only-from-idle, :kind :relation, :params {:state :chess/engine-state}, :targets #{:sample}, :assert [:and [:= [:get [:var :state] :phase] :idle] [:= [:get [:var :state] :position-set] true]], :satisfies [\"REQ-UCI-2 go is never sent before a position\"]}";
   }
 
   // Send `stop`. The engine still owes its bestmove.
@@ -142,6 +143,7 @@ service Engine {
     option (hive.domain.v1.guard) = "[:in [:get [:var :state] :phase] #{:searching :stopping}]";
     option (hive.domain.v1.updates) = "{:phase :idle, :bestmove-owed 0}";
     option (hive.domain.v1.fairness) = "weak";
+    option (hive.domain.v1.method_law) = "{:id :chess/best-move-only-while-searching, :kind :relation, :params {:state :chess/engine-state}, :targets #{:sample}, :assert [:in [:get [:var :state] :phase] #{:searching :stopping}], :satisfies [\"REQ-UCI-1 a search always ends in exactly one bestmove\"]}";
   }
 
   // The process died or its output ended. Whatever it owed is gone with it,
@@ -149,6 +151,7 @@ service Engine {
   rpc Crash(NoInput) returns (EngineState) {
     option (hive.domain.v1.guard) = "[:in [:get [:var :state] :phase] #{:handshake :idle :searching :stopping}]";
     option (hive.domain.v1.updates) = "{:phase :down, :position-set false, :bestmove-owed 0}";
+    option (hive.domain.v1.method_law) = "{:id :chess/crash-only-while-live, :kind :relation, :params {:state :chess/engine-state}, :targets #{:sample}, :assert [:in [:get [:var :state] :phase] #{:handshake :idle :searching :stopping}], :satisfies [\"REQ-UCI-1 a search always ends in exactly one bestmove\"]}";
   }
 
   // Send `quit`. Only from rest: a running search is stopped first.
