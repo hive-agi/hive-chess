@@ -53,6 +53,13 @@
     (testing "and the good games are still searchable"
       (is (= 3 (:total (:ok (ports/find-games! base {}))))))))
 
+(deftest import-counts-a-misspelt-or-ambiguous-move-as-a-failed-game
+  (let [dump   (str "[Event \"Misspelt\"]\n\n1. Nlf3 *\n\n"
+                    "[Event \"Ambiguous\"]\n\n1. Nf3 a6 2. d3 a5 3. Nd2 *\n\n"
+                    fixture)
+        answer (:ok (ports/import-games! (a-base) {:pgn dump}))]
+    (is (= {:imported 3 :duplicates 0 :failed 2 :total 3} answer))))
+
 (deftest import-without-a-source-is-refused
   (let [base   (a-base)
         refusal (ports/import-games! base {})]

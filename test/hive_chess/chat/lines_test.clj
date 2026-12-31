@@ -75,3 +75,10 @@
       (is (nil? (refs "d4/e4"))))
     (testing "a second reading adds nothing"
       (is (= (:tree grown) (:tree (:game (lines/grown grown answer))))))))
+
+(deftest a-misspelt-move-leaves-only-its-own-line-out
+  (let [said "Not `5...Blg6` and not `5...=`: `5...Be6 6.Nge2` holds."
+        {:keys [game refs text]} (lines/grown (opened) said)]
+    (is (= said text) "the answer comes back whole")
+    (is (= ["Be6" "Nge2"] (mapv :san (drop 9 (:tree game)))))
+    (is (= #{"5...Be6 6.Nge2"} (set (keys refs))))))
