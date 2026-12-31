@@ -448,7 +448,16 @@
               :reserved-names []}}}},
    :operations {},
    :laws
-   #:chess{:bestmove-owed-only-while-searching
+   #:chess{:best-move-only-while-searching
+           {:kind :relation,
+            :params {:state :chess/engine-state},
+            :targets #{:sample},
+            :assert
+            [:in [:get [:var :state] :phase] #{:stopping :searching}],
+            :satisfies
+            ["REQ-UCI-1 a search always ends in exactly one bestmove"],
+            :checked-on {:transition :chess/best-move}},
+           :bestmove-owed-only-while-searching
            {:kind :invariant,
             :params {:state :chess/engine-state},
             :assert
@@ -458,6 +467,27 @@
             :satisfies
             ["REQ-UCI-1 a search always ends in exactly one bestmove"],
             :targets #{:recife :sample :ansatz :stateful}},
+           :crash-only-while-live
+           {:kind :relation,
+            :params {:state :chess/engine-state},
+            :targets #{:sample},
+            :assert
+            [:in
+             [:get [:var :state] :phase]
+             #{:handshake :idle :stopping :searching}],
+            :satisfies
+            ["REQ-UCI-1 a search always ends in exactly one bestmove"],
+            :checked-on {:transition :chess/crash}},
+           :go-only-from-idle
+           {:kind :relation,
+            :params {:state :chess/engine-state},
+            :targets #{:sample},
+            :assert
+            [:and
+             [:= [:get [:var :state] :phase] :idle]
+             [:= [:get [:var :state] :position-set] true]],
+            :satisfies ["REQ-UCI-2 go is never sent before a position"],
+            :checked-on {:transition :chess/go}},
            :no-position-before-ready
            {:kind :invariant,
             :params {:state :chess/engine-state},
@@ -595,5 +625,4 @@
    :metadata
    {:source :protobuf,
     :proto/files ["chess/v1/chess.proto" "hive/domain/v1/options.proto"],
-    :proto/packages ["chess" "hive.domain.v1"],
-    :proto/services []}})
+    :proto/packages ["chess" "hive.domain.v1"]}})
