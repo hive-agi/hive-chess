@@ -217,6 +217,28 @@
                      (every? #(= {:ok (:san %)} (san/uci->san p (:uci %))) named))))
             (take-nth 6 (random-walk choices)))))
 
+(defspec line-writes-the-san-the-full-move-list-gives 40
+  (prop/for-all [choices gen-walk]
+    (every? (fn [p]
+              (every? #(= [(:san %)] (get-in (san/line p [(:uci %)]) [:ok :san])) (san/sans p)))
+            (take-nth 6 (random-walk choices)))))
+
+(deftest san-reads-a-rank-and-a-square-disambiguation
+  (testing "R5d4: the rook on the fifth rank, the other rook being on the first"
+    (is (= {:ok "d5d4"}
+           (san/san->uci (pos "1b2r1k1/3brpp1/p1q2n1p/Pp1R4/1Pp4Q/2P1PN1P/1BB2PP1/3R1K2 w - - 0 26")
+                         "R5d4"))))
+  (testing "and a pawn promotion is not taken for a rank hint"
+    (is (= {:ok "a7a8q"} (san/san->uci (pos "8/P6k/8/8/8/8/8/K7 w - - 0 1") "a8=Q")))))
+
+(deftest san-accepts-a-disambiguation-against-a-pinned-rival
+  ;; game 908 of worldchamp-all.pgn (1972 Spassky-Fischer style): Ndxb5 where
+  ;; the knight on c3 is pinned by the bishop on b4, so Nxb5 alone would be
+  ;; the SAN; over-disambiguation is still unambiguous and must be read
+  (let [p (pos "rn2k2r/pp3ppp/4pB2/qb6/1b1NP3/2N5/PP3PPP/R2QK2R w KQkq - 0 11")]
+    (is (= {:ok "d4b5"} (san/san->uci p "Ndxb5")))
+    (is (= {:ok "Nxb5"} (san/uci->san p "d4b5")) "and the SAN written is the minimal one")))
+
 (defspec the-side-not-to-move-is-never-in-check 60
   (prop/for-all [choices gen-walk]
     (every? (fn [p]

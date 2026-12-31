@@ -15,11 +15,12 @@
   (the lift) is what makes a feature characteristic: a bishop on g7 in 95% of
   the selection means little if 95% of the base has it too.
 
-  Nothing is replayed: the snapshot is read from the position key a game
-  record already holds for every ply."
+  The snapshot is the record's mainline replayed from its start up to the
+  snapshot ply (the position keys a record holds are hashes, not boards)."
   (:require [clojure.string :as str]
             [hive-chess.board :as board]
             [hive-chess.fen :as fen]
+            [hive-chess.san :as san]
             [hive-chess.tactics :as tactics]))
 
 (def default-at
@@ -33,14 +34,24 @@
 
 (defn- side [color] (if (= :w color) "white" "black"))
 
+(defn- start-of
+  "The position a record starts from: its :start FEN, else the initial
+  position; nil when the FEN does not read."
+  [{:keys [start]}]
+  (:ok (fen/parse (or start fen/startpos))))
+
 (defn- snapshot-board
   "The board of a record after ply `at`, or after its last ply when it is
-  shorter; nil when its key does not read."
-  [{:keys [keys]} at]
-  (when (seq keys)
-    (let [key    (nth keys (min at (dec (count keys))))
-          parsed (fen/parse (str key " 0 1"))]
-      (when-not (:error parsed) (:board (:ok parsed))))))
+  shorter; nil when the record does not replay. The position keys are
+  hashes, so the snapshot is replayed from the record's start: at most `at`
+  plies, each resolved by the piece and square its SAN names."
+  [{:keys [sans] :as record} at]
+  (when-let [start (start-of record)]
+    (loop [position start sans (seq (take at sans))]
+      (if (nil? sans)
+        (:board position)
+        (when-let [move (san/read-move position (first sans))]
+          (recur (board/apply-move position move) (next sans)))))))
 
 (defn- placement
   "The features of where the pieces stand on a board, pieces that never left
@@ -63,8 +74,8 @@
 (defn- played
   "The features of the moves a record played up to ply `at`, and of the wing
   each side castled on anywhere in the game."
-  [{:keys [sans keys]} at]
-  (let [first-turn (if (str/includes? (str (first keys)) " b ") :b :w)
+  [{:keys [sans] :as record} at]
+  (let [first-turn (or (:turn (start-of record)) :w)
         turn-of    (fn [index] (if (even? index)
                                  first-turn
                                  (if (= :w first-turn) :b :w)))]

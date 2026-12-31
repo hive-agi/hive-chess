@@ -1,8 +1,11 @@
 (ns hive-chess.base.store-test
   "The game base on disk, over a temp directory: import is idempotent, a broken
   game is skipped and counted, and the searches read what was imported."
-  (:require [clojure.java.io :as io]
+  (:require [clojure.edn :as edn]
+            [clojure.java.io :as io]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
+            [hive-chess.base :as base]
             [hive-chess.base.store :as store]
             [hive-chess.ports :as ports]))
 
@@ -49,6 +52,13 @@
     (is (= 1 (:failed answer)))
     (testing "and the good games are still searchable"
       (is (= 3 (:total (:ok (ports/find-games! base {}))))))))
+
+(deftest import-counts-a-misspelt-or-ambiguous-move-as-a-failed-game
+  (let [dump   (str "[Event \"Misspelt\"]\n\n1. Nlf3 *\n\n"
+                    "[Event \"Ambiguous\"]\n\n1. Nf3 a6 2. d3 a5 3. Nd2 *\n\n"
+                    fixture)
+        answer (:ok (ports/import-games! (a-base) {:pgn dump}))]
+    (is (= {:imported 3 :duplicates 0 :failed 2 :total 3} answer))))
 
 (deftest import-without-a-source-is-refused
   (let [base   (a-base)
@@ -103,3 +113,99 @@
     (let [answer (:ok (ports/records base))]
       (is (= 3 (count (:records answer))))
       (is (map? (:index answer))))))
+
+;; ---------------------------------------------------------------------------
+;; The record cache: a base opened again reads EDN, not PGN
+
+(defn- counting-reader
+  "A game reader that counts its calls in `calls`, else hive-chess.base's."
+  [calls]
+  (fn [& args]
+    (swap! calls inc)
+    (apply base/game-record args)))
+
+(defn- record-files [dir]
+  (sort (map #(.getName %) (or (.listFiles (io/file dir "records")) []))))
+
+(deftest import-writes-a-record-cache-beside-each-game
+  (let [dir (tmp-dir)]
+    (ports/import-games! (store/store dir) {:pgn fixture})
+    (is (= 3 (count (record-files dir))))
+    (let [cached (edn/read-string (slurp (first (.listFiles (io/file dir "records")))))]
+      (is (= base/key-version (:key-version cached)))
+      (is (nil? (:pgn cached)) "the PGN stays in games/")
+      (is (= (inc (:plies cached)) (count (:keys cached)))))))
+
+(deftest a-store-on-an-existing-base-explores-without-reading-pgn
+  (let [dir   (tmp-dir)
+        _     (ports/import-games! (store/store dir) {:pgn fixture})
+        calls (atom 0)
+        again (store/store dir {:read-game (counting-reader calls)})
+        answer (:ok (ports/explore-position! again {}))]
+    (is (= 3 (:total answer)))
+    (is (= ["e4" "d4"] (map :san (:moves answer))))
+    (is (= 0 @calls) "every game came from its record cache")
+    (testing "and a game read by id still has its PGN"
+      (let [id (:id (first (:games (:ok (ports/find-games! again {:white "lovelace"})))))]
+        (is (str/includes? (:pgn (:ok (ports/game-by-id again id))) "1. e4 e5"))))))
+
+(defn- break-one-cache!
+  "Apply `f` to the first record cache file of `dir`; answers its file."
+  [dir f]
+  (let [file (first (sort-by #(.getName %) (.listFiles (io/file dir "records"))))]
+    (f file)
+    file))
+
+(deftest a-missing-cache-is-rebuilt-from-the-pgn
+  (let [dir   (tmp-dir)
+        _     (ports/import-games! (store/store dir) {:pgn fixture})
+        file  (break-one-cache! dir #(.delete %))
+        calls (atom 0)
+        again (store/store dir {:read-game (counting-reader calls)})]
+    (is (= 3 (:total (:ok (ports/explore-position! again {})))))
+    (is (= 1 @calls) "only the game without a cache was parsed")
+    (is (.isFile file) "and its cache is written again")))
+
+(deftest a-corrupt-cache-is-rebuilt-from-the-pgn
+  (let [dir   (tmp-dir)
+        _     (ports/import-games! (store/store dir) {:pgn fixture})
+        file  (break-one-cache! dir #(spit % "{:id \"half a reco"))
+        calls (atom 0)
+        again (store/store dir {:read-game (counting-reader calls)})]
+    (is (= 3 (:total (:ok (ports/explore-position! again {})))))
+    (is (= 1 @calls))
+    (is (= base/key-version (:key-version (edn/read-string (slurp file)))))))
+
+(deftest a-cache-of-another-key-version-is-re-derived
+  (let [dir   (tmp-dir)
+        _     (ports/import-games! (store/store dir) {:pgn fixture})
+        file  (break-one-cache! dir (fn [f]
+                                      (spit f (pr-str (-> (edn/read-string (slurp f))
+                                                          (assoc :key-version 1)
+                                                          (update :keys #(mapv str %)))))))
+        calls (atom 0)
+        again (store/store dir {:read-game (counting-reader calls)})]
+    (is (= 3 (:total (:ok (ports/explore-position! again {})))))
+    (is (= 1 @calls) "the stale cache was re-derived from its PGN")
+    (is (every? integer? (:keys (edn/read-string (slurp file)))))))
+
+(def ^:private second-dump
+  (str "[Event \"Second Dump\"]\n[White \"Edsger Dijkstra\"]\n[Black \"Tony Hoare\"]\n"
+       "[Date \"2025.01.01\"]\n[Result \"1-0\"]\n\n1. e4 c5 2. Nf3 d6 1-0\n"))
+
+(deftest a-second-import-adds-to-the-base-without-re-reading-the-first
+  (let [calls (atom 0)
+        base  (store/store (tmp-dir) {:read-game (counting-reader calls)})
+        _     (ports/import-games! base {:pgn fixture})
+        first-records (:records (:ok (ports/records base)))
+        _     (reset! calls 0)
+        answer (:ok (ports/import-games! base {:pgn second-dump}))
+        after (:ok (ports/records base))]
+    (is (= 1 (:imported answer)))
+    (is (= 4 (:total answer)) "the totals grow by the new game")
+    (is (= 1 @calls) "only the new dump's game was read")
+    (is (every? true? (map identical? first-records (:records after)))
+        "the first dump's records are the very same objects")
+    (is (= (base/index (:records after)) (:index after))
+        "and the index grown is the index of all four")
+    (is (= 4 (:total (:ok (ports/explore-position! base {})))))))
